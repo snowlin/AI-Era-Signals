@@ -96,7 +96,7 @@ def apply_extraction_result(
 ) -> ViewpointCard | None:
     existing_card = db.scalar(select(ViewpointCard).where(ViewpointCard.raw_item_id == raw_item.id))
     if existing_card is not None:
-        raw_item.status = "processed"
+        raw_item.status = "needs_review" if existing_card.review_status == "pending" else "processed"
         return existing_card
 
     if not result.is_relevant:
@@ -172,36 +172,46 @@ def process_pending_raw_items(
     summary = ProcessingSummary()
 
     for raw_item in raw_items:
-        existing_card = db.scalar(select(ViewpointCard).where(ViewpointCard.raw_item_id == raw_item.id))
-        if existing_card is not None:
-            raw_item.status = "processed"
-            summary = ProcessingSummary(
-                processed=summary.processed,
-                created_cards=summary.created_cards,
-                updated_cards=summary.updated_cards,
-                not_relevant=summary.not_relevant,
-                needs_review=summary.needs_review,
-                skipped_existing_cards=summary.skipped_existing_cards + 1,
-                screened_items=summary.screened_items,
-                filtered_items=summary.filtered_items,
-            )
-            continue
+        try:
+            with db.begin_nested():
+                existing_card = db.scalar(select(ViewpointCard).where(ViewpointCard.raw_item_id == raw_item.id))
+                if existing_card is not None:
+                    raw_item.status = "needs_review" if existing_card.review_status == "pending" else "processed"
+                    summary = ProcessingSummary(
+                        processed=summary.processed,
+                        created_cards=summary.created_cards,
+                        updated_cards=summary.updated_cards,
+                        not_relevant=summary.not_relevant,
+                        needs_review=summary.needs_review,
+                        skipped_existing_cards=summary.skipped_existing_cards + 1,
+                        screened_items=summary.screened_items,
+                        filtered_items=summary.filtered_items,
+                    )
+                    continue
 
-        raw_item.status = "processing"
-        result = extractor.extract(raw_item.raw_text)
-        card = apply_extraction_result(db, raw_item, result, insight_agent=agent)
-        summary = ProcessingSummary(
-            processed=summary.processed + 1,
-            created_cards=summary.created_cards + (1 if card is not None else 0),
-            updated_cards=summary.updated_cards,
-            not_relevant=summary.not_relevant + (1 if not result.is_relevant else 0),
-            needs_review=summary.needs_review + (1 if card is not None and card.review_status == "pending" else 0),
-            skipped_existing_cards=summary.skipped_existing_cards,
-            screened_items=summary.screened_items,
-            filtered_items=summary.filtered_items,
-        )
+                raw_item.status = "processing"
+                result = extractor.extract(raw_item.raw_text)
+                card = apply_extraction_result(db, raw_item, result, insight_agent=agent)
+                summary = ProcessingSummary(
+                    processed=summary.processed + 1,
+                    created_cards=summary.created_cards + (1 if card is not None else 0),
+                    updated_cards=summary.updated_cards,
+                    not_relevant=summary.not_relevant + (1 if not result.is_relevant else 0),
+                    needs_review=summary.needs_review + (1 if card is not None and card.review_status == "pending" else 0),
+                    skipped_existing_cards=summary.skipped_existing_cards,
+                    screened_items=summary.screened_items,
+                    filtered_items=summary.filtered_items,
+                )
+            db.commit()
+        except Exception as exc:
+            print(f"Error processing raw item {raw_item.id}: {exc}")
+            try:
+                raw_item.status = "failed"
+                db.commit()
+            except Exception as commit_exc:
+                db.rollback()
+                print(f"Critical error marking raw item {raw_item.id} as failed: {commit_exc}")
 
-    db.commit()
     return summary
 
 
@@ -256,7 +266,7 @@ def refresh_existing_card_insights(
         card.decision_notes = thought_fields.decision_notes
         card.reusable_principle = thought_fields.reusable_principle
         card.knowledge_export_status = thought_fields.knowledge_export_status
-        if insight.needs_review:
+        if insight.needs_review and not card.human_reviewed:
             card.review_status = "pending"
         summary = ProcessingSummary(
             processed=summary.processed,
@@ -339,6 +349,19 @@ def screen_existing_raw_items(
     summary = ProcessingSummary()
 
     for raw_item in raw_items:
+        if any(card.human_reviewed for card in raw_item.viewpoint_cards):
+            summary = ProcessingSummary(
+                processed=summary.processed,
+                created_cards=summary.created_cards,
+                updated_cards=summary.updated_cards,
+                not_relevant=summary.not_relevant,
+                needs_review=summary.needs_review,
+                skipped_existing_cards=summary.skipped_existing_cards + 1,
+                screened_items=summary.screened_items + 1,
+                filtered_items=summary.filtered_items,
+            )
+            continue
+
         decision = assess_item_quality(
             person=raw_item.person,
             title=raw_item.title,
