@@ -4,6 +4,40 @@ start
 
 This document synthesizes best practices for building an AI-powered opinion tracking system, merging robust AI pipeline architectures with a focused, vertical application for tracking career and growth signals.
 
+## 0. Strategic Context: AI-ROS Module Positioning
+
+This product is not an isolated news or opinion tracker. It is the first concrete module inside a longer-term personal AI research operating system:
+
+> AI Research Operating System (AI-ROS)
+
+Within AI-ROS, this project should be positioned as:
+
+> AI Thinkers Signal Engine
+
+Its job is to continuously transform public information from important AI figures into structured, verifiable, reusable knowledge assets.
+
+The product should support the long-term AI-ROS pipeline:
+
+```text
+GitHub / Paper / Blog / Video / Podcast / Product / Interview / Social Source
+->
+Research Input
+->
+Verified Source Item
+->
+AI Thinker Signal
+->
+Career / Product / Startup / Technical / Learning Insight
+->
+Pattern Library
+->
+Decision Library
+->
+Personal AI Product Engineering Knowledge Base
+```
+
+This means the MVP should still start with career and growth signals, but the product direction must leave room for broader research outputs: product insight, technical judgment, agent design patterns, workflow patterns, and reusable decision rules.
+
 ## 1. Product Definition & Core Value
 
 Rather than building a generic news aggregator, the goal is to create a vertical AI opinion tracker and career signal analysis product.
@@ -15,6 +49,12 @@ Rather than building a generic news aggregator, the goal is to create a vertical
 
 
 * **Target Audience:** Professionals, students, and developers looking to understand how AI impacts their specific careers and learning paths.
+
+
+* **AI-ROS Value:** Convert trusted external knowledge into reusable personal R&D assets that improve AI product thinking, AI coding ability, architecture judgment, agent design, career decisions, and startup thinking.
+
+
+* **Module Boundary:** This project is responsible for the AI thinkers and public-signal layer. It should not attempt to become the entire AI-ROS system in the MVP, but every extracted card should be designed so it can later flow into the larger knowledge base.
 
 
 
@@ -92,6 +132,31 @@ The system should process raw text into structured "Viewpoint Cards". This ensur
 * **Evidence:** Always retain an `evidence_excerpt` and the original source link for verification.
 
 
+### AI-ROS Extension Fields
+
+To support the broader personal R&D operating system, viewpoint cards should evolve into richer "AI Thought Cards" over time. These fields can be added incrementally after the MVP stabilizes:
+
+* **product_implication_zh:** What this signal teaches about product strategy, user needs, product positioning, or product design.
+
+
+* **technical_implication_zh:** What this signal teaches about architecture, AI engineering, agent design, RAG, MCP, workflow, or tool usage.
+
+
+* **startup_implication_zh:** What this signal teaches about market opportunity, moat, pricing, distribution, or founder judgment.
+
+
+* **pattern_tags:** Reusable patterns extracted from the item, such as `agent_pattern`, `workflow_pattern`, `prompt_pattern`, `architecture_pattern`, `memory_pattern`, `tool_calling_pattern`, or `product_pattern`.
+
+
+* **decision_notes:** When to use, avoid, replace, or further investigate the idea described by the signal.
+
+
+* **reusable_principle:** A short principle that can be reused in future product, coding, learning, or startup decisions.
+
+
+* **knowledge_export_status:** Whether the card has been exported into a long-term knowledge base such as Markdown, Obsidian, Notion, or another AI-ROS store.
+
+
 
 ---
 
@@ -154,6 +219,34 @@ Adopt an agile, step-by-step approach to building the Minimum Viable Product (MV
 * Add search functionality, tag filtering, and deploy the application.
 
 
+### Post-MVP: AI-ROS Alignment
+
+After the core MVP is reliable, extend the product from a career signal tracker into an AI-ROS research module.
+
+* Add an "AI Thought Card" layer on top of the current Viewpoint Card model.
+
+
+* Generate product, technical, startup, and decision implications from verified source evidence.
+
+
+* Extract reusable patterns from each signal and group them into a Pattern Library.
+
+
+* Build a Decision Library that answers when an idea, tool, workflow, architecture, or product pattern should be used, avoided, replaced, or revisited.
+
+
+* Export high-value cards into permanent notes for long-term personal knowledge management.
+
+
+* Support cross-research links between AI thinkers, GitHub projects, papers, products, workflows, agents, prompts, and architecture patterns.
+
+
+* Add timeline views that show how a topic, tool, or AI thinker position changes over time.
+
+
+* Keep the first version focused: these post-MVP requirements should be built only after source reliability, person matching, evidence display, review workflow, and local agent generation are dependable.
+
+
 
 ---
 
@@ -168,3 +261,31 @@ Trust is the core of this product. The system must include strict quality safegu
 
 
 * Include a `human_reviewed` mechanism where low-confidence items are sent to a manual review queue before being published.
+
+
+## 7. AI-ROS Knowledge Quality Requirements
+
+For the product to serve the broader AI-ROS direction, each generated insight must remain source-grounded and reusable.
+
+* Do not generate product, startup, technical, or decision implications when the source evidence is too thin.
+
+
+* If the AI agent fails, times out, or returns invalid output, the system must show an explicit "not generated" state instead of publishing plausible-looking fallback text.
+
+
+* Every AI-generated insight should be traceable to `title`, `raw_text`, `evidence_excerpt`, `person`, `organization`, and `source_url`.
+
+
+* Cards should separate factual evidence from interpretation. Evidence belongs near the original source; interpretation belongs in clearly labeled AI-generated fields.
+
+
+* Human review should be required before exporting a card into the long-term knowledge base.
+
+
+* A card is useful for AI-ROS only if it answers at least one of these questions:
+
+  * What did this AI thinker actually say or imply?
+  * What does it change about career, learning, product, engineering, or startup judgment?
+  * What reusable pattern or principle can be extracted?
+  * When should this idea be used, avoided, or revisited?
+  * How does this item connect to other thinkers, projects, papers, products, or workflows?

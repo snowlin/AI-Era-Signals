@@ -1,0 +1,110 @@
+from typing import Literal
+
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import Person, RawItem, ViewpointCard
+from app.schemas import (
+    HealthResponse,
+    ManualRawItemCreate,
+    ManualRawItemResponse,
+    PersonResponse,
+    ReviewRequest,
+    ReviewResponse,
+    ViewpointCardResponse,
+)
+from app.services.ingestion import ManualRawItemInput, ingest_manual_raw_item
+from app.services.review import list_pending_review_cards, review_viewpoint_card
+
+router = APIRouter()
+
+
+@router.get("/health", response_model=HealthResponse)
+def health() -> HealthResponse:
+    return HealthResponse(status="ok", service="ai-era-signals-backend")
+
+
+@router.get("/people", response_model=list[PersonResponse])
+def list_people(db: Session = Depends(get_db)) -> list[Person]:
+    return list(db.scalars(select(Person).order_by(Person.id)))
+
+
+QuoteTypeFilter = Literal["direct_quote", "paraphrase", "media_summary", "uncertain"]
+
+
+@router.get("/viewpoints", response_model=list[ViewpointCardResponse])
+def list_viewpoints(
+    q: str | None = Query(default=None, min_length=1),
+    person_id: int | None = None,
+    quote_type: QuoteTypeFilter | None = None,
+    created_from: datetime | None = None,
+    created_to: datetime | None = None,
+    db: Session = Depends(get_db),
+) -> list[ViewpointCard]:
+    statement = select(ViewpointCard).where(ViewpointCard.review_status == "approved")
+    if q:
+        query = f"%{q.strip()}%"
+        statement = statement.join(ViewpointCard.raw_item)
+        statement = statement.where(
+            or_(
+                ViewpointCard.viewpoint.ilike(query),
+                ViewpointCard.summary_zh.ilike(query),
+                ViewpointCard.career_implication_zh.ilike(query),
+                ViewpointCard.growth_implication_zh.ilike(query),
+                ViewpointCard.evidence_excerpt.ilike(query),
+                RawItem.title.ilike(query),
+                RawItem.source_url.ilike(query),
+                RawItem.raw_text.ilike(query),
+            )
+        )
+    if person_id is not None:
+        statement = statement.where(ViewpointCard.person_id == person_id)
+    if quote_type is not None:
+        statement = statement.where(ViewpointCard.quote_type == quote_type)
+    if created_from is not None:
+        statement = statement.where(ViewpointCard.created_at >= created_from)
+    if created_to is not None:
+        statement = statement.where(ViewpointCard.created_at < created_to)
+
+    return list(db.scalars(statement.order_by(ViewpointCard.created_at.desc())))
+
+
+@router.get("/review-queue", response_model=list[ViewpointCardResponse])
+def review_queue(db: Session = Depends(get_db)) -> list[ViewpointCard]:
+    return list_pending_review_cards(db)
+
+
+@router.post("/raw-items/manual", response_model=ManualRawItemResponse)
+def create_manual_raw_item(
+    payload: ManualRawItemCreate,
+    db: Session = Depends(get_db),
+) -> ManualRawItemResponse:
+    raw_item, card = ingest_manual_raw_item(
+        db,
+        ManualRawItemInput(
+            person_id=payload.person_id,
+            source_id=payload.source_id,
+            title=payload.title,
+            source_url=payload.source_url,
+            raw_text=payload.raw_text,
+            published_at=payload.published_at,
+        ),
+    )
+    return ManualRawItemResponse(raw_item=raw_item, viewpoint_card=card)
+
+
+@router.post("/viewpoints/{viewpoint_id}/review", response_model=ReviewResponse)
+def review_viewpoint(
+    viewpoint_id: int,
+    payload: ReviewRequest,
+    db: Session = Depends(get_db),
+) -> ReviewResponse:
+    try:
+        card = review_viewpoint_card(db, viewpoint_id, payload.review_status)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return ReviewResponse(viewpoint_card=card)

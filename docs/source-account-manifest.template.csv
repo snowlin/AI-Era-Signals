@@ -1,0 +1,21 @@
+person_slug,person_name,organization,official_site_url,official_blog_feed_url,google_alert_feed_url,x_handle,x_user_id,youtube_channel_ids,linkedin_profile_url,facebook_page_id,instagram_username,reddit_username,reddit_subreddits,mastodon_instance,mastodon_account_id,tiktok_username,github_owner,arxiv_author_query,semantic_scholar_author_id,source_notes,manual_review_required
+sam-altman,Sam Altman,OpenAI,,,,,,,,,,,,,,,,,,,true
+dario-amodei,Dario Amodei,Anthropic,,,,,,,,,,,,,,,,,,,true
+jensen-huang,Jensen Huang,NVIDIA,,,,,,,,,,,,,,,,,,,true
+demis-hassabis,Demis Hassabis,Google DeepMind,,,,,,,,,,,,,,,,,,,true
+satya-nadella,Satya Nadella,Microsoft,,,,,,,,,,,,,,,,,,,true
+sundar-pichai,Sundar Pichai,Google and Alphabet,,,,,,,,,,,,,,,,,,,true
+mustafa-suleyman,Mustafa Suleyman,Microsoft AI,,,,,,,,,,,,,,,,,,,true
+mark-zuckerberg,Mark Zuckerberg,Meta,,,,,,,,,,,,,,,,,,,true
+elon-musk,Elon Musk,xAI,,,,,,,,,,,,,,,,,,,true
+andrew-ng,Andrew Ng,DeepLearning.AI,,,,,,,,,,,,,,,,,,,true
+andrej-karpathy,Andrej Karpathy,Eureka Labs,,,,,,,,,,,,,,,,,,,true
+ethan-mollick,Ethan Mollick,Wharton,,,,,,,,,,,,,,,,,,,true
+geoffrey-hinton,Geoffrey Hinton,University of Toronto,,,,,,,,,,,,,,,,,,,true
+yann-lecun,Yann LeCun,Meta AI,,,,,,,,,,,,,,,,,,,true
+fei-fei-li,Fei-Fei Li,Stanford University,,,,,,,,,,,,,,,,,,,true
+aravind-srinivas,Aravind Srinivas,Perplexity,,,,,,,,,,,,,,,,,,,true
+ilya-sutskever,Ilya Sutskever,Safe Superintelligence,,,,,,,,,,,,,,,,,,,true
+reid-hoffman,Reid Hoffman,LinkedIn and Inflection AI,,,,,,,,,,,,,,,,,,,true
+erik-brynjolfsson,Erik Brynjolfsson,Stanford University,,,,,,,,,,,,,,,,,,,true
+david-autor,David Autor,MIT,,,,,,,,,,,,,,,,,,,true

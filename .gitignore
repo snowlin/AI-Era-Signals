@@ -1,0 +1,17 @@
+.DS_Store
+.env
+.tokenize/
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.db
+*.sqlite
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.egg-info/
+*.tsbuildinfo
+build/

@@ -1,0 +1,24 @@
+from sqlalchemy import create_engine, inspect
+
+from app.database import Base
+import app.models  # noqa: F401
+
+
+def test_models_create_expected_tables() -> None:
+    engine = create_engine("sqlite:///:memory:")
+
+    Base.metadata.create_all(bind=engine)
+
+    table_names = set(inspect(engine).get_table_names())
+    assert table_names == {"people", "sources", "raw_items", "viewpoint_cards"}
+
+    viewpoint_columns = {column["name"] for column in inspect(engine).get_columns("viewpoint_cards")}
+    assert {
+        "product_implication_zh",
+        "technical_implication_zh",
+        "startup_implication_zh",
+        "pattern_tags",
+        "decision_notes",
+        "reusable_principle",
+        "knowledge_export_status",
+    }.issubset(viewpoint_columns)

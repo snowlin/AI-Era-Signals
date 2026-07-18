@@ -1,0 +1,44 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HOME_PAGE = ROOT / "src" / "app" / "page.tsx"
+PERSON_TABS = ROOT / "src" / "components" / "PersonTabs.tsx"
+VIEWPOINT_CARD = ROOT / "src" / "components" / "ViewpointCard.tsx"
+
+
+def test_home_page_uses_person_tabs_instead_of_person_select():
+    source = HOME_PAGE.read_text()
+    assert 'import { PersonTabs } from "@/components/PersonTabs";' in source
+    assert "<PersonTabs" in source
+    assert 'name="person_id"' not in source
+    assert "created_from" not in source
+    assert "created_to" not in source
+
+
+def test_person_tabs_component_preserves_filters_in_links():
+    source = PERSON_TABS.read_text()
+    assert 'aria-label="Tracked people"' in source
+    assert 'className="person-tabs"' in source
+    assert 'params.set("person_id", String(person.id));' in source
+    assert 'params.set("q", filters.q);' in source
+    assert 'params.set("quote_type", filters.quote_type);' in source
+    assert 'aria-current={person.id === activePersonId ? "page" : undefined}' in source
+
+
+def test_viewpoint_card_has_bilingual_signal_sections():
+    source = VIEWPOINT_CARD.read_text()
+    assert 'className="bilingual-signal"' in source
+    assert "English signal" in source
+    assert "中文解读" in source
+    assert 'className="evidence-block"' in source
+
+
+def test_viewpoint_card_displays_ai_ros_thought_fields():
+    source = VIEWPOINT_CARD.read_text()
+    assert "AI-ROS thought layer" in source
+    assert "产品启发" in source
+    assert "技术启发" in source
+    assert "创业启发" in source
+    assert "可复用原则" in source
+    assert "决策备注" in source
+    assert "Pattern tags" in source

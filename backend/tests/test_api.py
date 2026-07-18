@@ -1,0 +1,198 @@
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.main import app
+from app.seed_data import seed_database
+
+
+def make_test_client() -> TestClient:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=engine)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            seed_database(db)
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides.clear()
+    app.dependency_overrides[get_db] = override_get_db
+    return TestClient(app)
+
+
+def test_health_endpoint() -> None:
+    client = make_test_client()
+
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "service": "ai-era-signals-backend"}
+
+
+def test_people_endpoint_returns_seeded_people() -> None:
+    client = make_test_client()
+
+    response = client.get("/people")
+
+    assert response.status_code == 200
+    people = response.json()
+    assert len(people) == 20
+    assert people[0]["slug"] == "sam-altman"
+
+
+def test_manual_ingestion_viewpoint_listing_and_review() -> None:
+    client = make_test_client()
+    people = client.get("/people").json()
+    person_id = people[0]["id"]
+
+    ingest_response = client.post(
+        "/raw-items/manual",
+        json={
+            "person_id": person_id,
+            "source_id": 1,
+            "title": "AI changes work",
+            "source_url": "https://example.com/work",
+            "raw_text": "AI will change how people work, learn, and plan career growth.",
+        },
+    )
+    assert ingest_response.status_code == 200
+    body = ingest_response.json()
+    assert body["raw_item"]["status"] == "processed"
+    assert body["viewpoint_card"]["review_status"] == "approved"
+
+    viewpoints_response = client.get("/viewpoints")
+    assert viewpoints_response.status_code == 200
+    viewpoints = viewpoints_response.json()
+    assert len(viewpoints) == 1
+    assert any(v["source_url"] == "https://example.com/work" for v in viewpoints)
+    assert "created_at" in viewpoints[0]
+    assert viewpoints[0]["product_implication_zh"].startswith("AI-ROS")
+    assert viewpoints[0]["technical_implication_zh"].startswith("AI-ROS")
+    assert viewpoints[0]["startup_implication_zh"].startswith("AI-ROS")
+    assert viewpoints[0]["pattern_tags"] == []
+    assert viewpoints[0]["decision_notes"].startswith("AI-ROS")
+    assert viewpoints[0]["reusable_principle"].startswith("AI-ROS")
+    assert viewpoints[0]["knowledge_export_status"] == "not_exported"
+
+    review_response = client.get("/review-queue")
+    assert review_response.status_code == 200
+    assert review_response.json() == []
+
+
+def test_viewpoints_endpoint_filters_by_created_time_range() -> None:
+    client = make_test_client()
+    people = client.get("/people").json()
+    person_id = people[0]["id"]
+
+    client.post(
+        "/raw-items/manual",
+        json={
+            "person_id": person_id,
+            "source_id": 1,
+            "title": "AI changes work",
+            "source_url": "https://example.com/work",
+            "raw_text": "AI will change how people work, learn, and plan career growth.",
+        },
+    )
+
+    future_response = client.get(
+        "/viewpoints",
+        params={
+            "created_from": "2099-01-01T00:00:00Z",
+            "created_to": "2099-01-02T00:00:00Z",
+        },
+    )
+    assert future_response.status_code == 200
+    assert future_response.json() == []
+
+    broad_response = client.get(
+        "/viewpoints",
+        params={
+            "created_from": "2000-01-01T00:00:00Z",
+            "created_to": "2099-01-02T00:00:00Z",
+        },
+    )
+    assert broad_response.status_code == 200
+    assert len(broad_response.json()) == 1
+
+
+def test_viewpoints_endpoint_filters_by_query_person_and_quote_type() -> None:
+    client = make_test_client()
+    people = client.get("/people").json()
+    sam_id = people[0]["id"]
+    dario_id = people[1]["id"]
+
+    client.post(
+        "/raw-items/manual",
+        json={
+            "person_id": sam_id,
+            "source_id": 1,
+            "title": "AI career planning",
+            "source_url": "https://example.com/career-planning",
+            "raw_text": "AI will change how people work, learn, and plan career growth.",
+        },
+    )
+    client.post(
+        "/raw-items/manual",
+        json={
+            "person_id": dario_id,
+            "source_id": 1,
+            "title": "AI learning systems",
+            "source_url": "https://example.com/learning-systems",
+            "raw_text": "AI will change how people work, learn, and plan career growth.",
+        },
+    )
+
+    response = client.get(
+        "/viewpoints",
+        params={"q": "career planning", "person_id": sam_id, "quote_type": "media_summary"},
+    )
+
+    assert response.status_code == 200
+    cards = response.json()
+    assert [card["source_url"] for card in cards] == ["https://example.com/career-planning"]
+
+
+def test_viewpoints_endpoint_rejects_unknown_quote_type_filter() -> None:
+    client = make_test_client()
+
+    response = client.get("/viewpoints", params={"quote_type": "invented"})
+
+    assert response.status_code == 422
+
+
+def test_review_queue_and_approval() -> None:
+    client = make_test_client()
+    person_id = client.get("/people").json()[0]["id"]
+
+    ingest_response = client.post(
+        "/raw-items/manual",
+        json={
+            "person_id": person_id,
+            "source_id": 1,
+            "title": "AI uncertain work summary",
+            "source_url": "https://example.com/uncertain",
+            "raw_text": "AI work learn growth",
+        },
+    )
+    card = ingest_response.json()["viewpoint_card"]
+
+    review_response = client.post(
+        f"/viewpoints/{card['id']}/review",
+        json={"review_status": "approved"},
+    )
+
+    assert review_response.status_code == 200
+    reviewed = review_response.json()["viewpoint_card"]
+    assert reviewed["review_status"] == "approved"
+    assert reviewed["human_reviewed"] is True
