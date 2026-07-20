@@ -31,7 +31,7 @@ The feature supports personal AI R&D judgment, including career, learning, produ
 The MVP includes:
 
 - A home page with two large entry buttons.
-- A Read Signals entry that routes to the existing signal feed.
+- A Read Signals entry that routes to a dedicated `/signals` feed.
 - A Review Idea entry that routes to a new Ideas page.
 - A first version of idea review that accepts one freeform idea.
 - A model-generated structured review with evidence requirements and matched existing cards.
@@ -76,14 +76,15 @@ Review Idea
 输入一个想法，让系统拆解假设、匹配已有证据，并告诉你下一步该查什么。
 ```
 
-Recommended routes:
+Routes:
 
 ```text
+/          Dual-entry home page
 /signals
 /ideas
 ```
 
-If `/signals` does not exist yet, the first implementation can route Read Signals to the current feed page while keeping the label and product intent clear.
+The existing signal feed should move from `/` to `/signals`. The `/` route should become a lightweight entry page with no feed data loading.
 
 ### Ideas Page
 
