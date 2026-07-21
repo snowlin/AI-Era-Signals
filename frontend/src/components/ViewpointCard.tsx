@@ -28,43 +28,16 @@ function generationLabel(label: string, meta: ViewpointCardType["generation_meta
   return `${label}: ${meta.provider}${requested} · ${fallback}${model}${run}`;
 }
 
-function formatDisplayDate(value: string): string {
+function formatPublishedDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return "Unknown time";
+    return "未提供";
   }
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat("en-CA", {
     year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false
+    month: "2-digit",
+    day: "2-digit"
   }).format(date);
-}
-
-function recencyLabel(value: string | null): { label: string; status: "recent" | "watch" | "old" | "unknown" } {
-  if (!value) {
-    return { label: "无法判断是否最近", status: "unknown" };
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return { label: "无法判断是否最近", status: "unknown" };
-  }
-  const ageInDays = Math.floor((Date.now() - date.getTime()) / 86_400_000);
-  if (ageInDays <= 1) {
-    return { label: "24小时内", status: "recent" };
-  }
-  if (ageInDays <= 7) {
-    return { label: "近7天", status: "recent" };
-  }
-  if (ageInDays <= 30) {
-    return { label: "近30天", status: "watch" };
-  }
-  if (ageInDays <= 90) {
-    return { label: "近90天", status: "watch" };
-  }
-  return { label: "较早信息", status: "old" };
 }
 
 export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps) {
@@ -98,8 +71,8 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
     generationLabel("Insight", card.generation_meta.insight),
     generationLabel("Thought", card.generation_meta.thought)
   ].filter((entry): entry is string => Boolean(entry));
-  const publishedRecency = recencyLabel(card.source_published_at);
   const sourceTitle = card.source_title.trim() || card.viewpoint;
+  const publishedDate = card.source_published_at ? formatPublishedDate(card.source_published_at) : "未提供";
 
   return (
     <article className={`viewpoint-card ${variant === "review" ? "viewpoint-card-review" : ""}`}>
@@ -115,24 +88,14 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
           </p>
           <div className="source-title-row">
             <p className="source-title-line">{sourceTitle}</p>
-            <dl className="source-meta-list" aria-label="Source metadata">
-              <div>
-                <dt>新近性</dt>
-                <dd>
-                  <span className={`recency-badge recency-${publishedRecency.status}`}>{publishedRecency.label}</span>
-                </dd>
-              </div>
-              <div>
-                <dt>信息发布时间</dt>
-                <dd>
-                  {card.source_published_at ? (
-                    <time dateTime={card.source_published_at}>{formatDisplayDate(card.source_published_at)}</time>
-                  ) : (
-                    <span className="unknown-source-time">来源未提供发布时间</span>
-                  )}
-                </dd>
-              </div>
-            </dl>
+            <p className="source-published-date">
+              发布时间:{" "}
+              {card.source_published_at ? (
+                <time dateTime={card.source_published_at}>{publishedDate}</time>
+              ) : (
+                <span className="unknown-source-time">{publishedDate}</span>
+              )}
+            </p>
           </div>
         </div>
       </header>

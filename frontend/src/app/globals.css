@@ -376,64 +376,24 @@ main {
 }
 
 .source-title-row {
-  align-items: start;
+  align-items: baseline;
   display: grid;
   gap: 18px;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, auto);
+  grid-template-columns: minmax(0, 1fr) max-content;
 }
 
-.source-meta-list {
-  background: #fffaf0;
-  border: 1px solid var(--line);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  justify-content: flex-end;
-  margin: 0;
-  padding: 9px 11px;
-}
-
-.source-meta-list div {
-  display: grid;
-  gap: 2px;
-}
-
-.source-meta-list dt {
+.source-published-date {
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 0.86rem;
   font-weight: 800;
-  text-transform: uppercase;
-}
-
-.source-meta-list dd {
-  color: var(--ink);
-  font-size: 0.84rem;
-  font-weight: 700;
   margin: 0;
   white-space: nowrap;
 }
 
-.recency-badge {
-  display: inline-flex;
-  border: 1px solid var(--line);
-  padding: 4px 8px;
-  font-size: 0.78rem;
-  font-weight: 900;
+.source-published-date time {
+  color: var(--ink);
 }
 
-.recency-recent {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
-  color: var(--panel);
-}
-
-.recency-watch {
-  background: #f1e4c8;
-  color: var(--amber);
-}
-
-.recency-old,
-.recency-unknown,
 .unknown-source-time {
   color: var(--red);
 }

@@ -35,17 +35,17 @@ def test_viewpoint_card_has_bilingual_signal_sections():
 
 def test_viewpoint_card_shows_source_metadata_and_time():
     source = VIEWPOINT_CARD.read_text()
-    assert "function formatDisplayDate" in source
-    assert "function recencyLabel" in source
+    assert "function formatPublishedDate" in source
     assert "source_published_at" in source
     assert "source_title" in source
     assert "<time" in source
-    assert "信息发布时间" in source
-    assert "来源未提供发布时间" in source
-    assert "无法判断是否最近" in source
-    assert "近7天" in source
+    assert "发布时间:" in source
+    assert "未提供" in source
     assert 'className="source-title-row"' in source
-    assert 'className="source-meta-list"' in source
+    assert 'className="source-published-date"' in source
+    assert "recencyLabel" not in source
+    assert "新近性" not in source
+    assert "无法判断是否最近" not in source
     assert "卡片生成" not in source
 
 
