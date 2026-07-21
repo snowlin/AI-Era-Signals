@@ -42,3 +42,44 @@ export type DailyReport = {
   headline: string;
   top_cards: ViewpointCard[];
 };
+
+export type IdeaReviewRequest = {
+  idea: string;
+};
+
+export type IdeaReviewPreliminaryJudgment =
+  | "insufficient_evidence"
+  | "partially_supported"
+  | "partially_challenged"
+  | "worth_tracking"
+  | "not_relevant";
+
+export type IdeaReviewMatchedSignal = {
+  viewpoint_card_id: number;
+  person_name: string;
+  organization: string;
+  viewpoint: string;
+  summary_zh: string;
+  evidence_excerpt: string;
+  source_url: string;
+  relevance_reason_zh: string;
+};
+
+export type IdeaReviewDimension = {
+  score: number;
+  judgment_zh: string;
+};
+
+export type IdeaReviewResponse = {
+  idea: string;
+  preliminary_judgment: IdeaReviewPreliminaryJudgment;
+  summary_en: string;
+  summary_zh: string;
+  resonance_reason_zh: string;
+  five_dimension_judgment: Record<"career" | "learning" | "product" | "technical" | "startup", IdeaReviewDimension>;
+  matched_signals: IdeaReviewMatchedSignal[];
+  evidence_gaps_zh: string[];
+  next_actions_zh: string[];
+  knowledge_deposit_value_zh: string;
+  generation_meta: Record<string, unknown>;
+};

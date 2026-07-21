@@ -1,90 +1,27 @@
-import { PersonTabs } from "@/components/PersonTabs";
-import { ViewpointCard } from "@/components/ViewpointCard";
-import { getPeople, getViewpoints } from "@/lib/api";
-import type { ViewpointFilters } from "@/lib/api";
+import Link from "next/link";
 
-type HomePageProps = {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>;
-};
-
-const quoteTypeOptions = ["direct_quote", "paraphrase", "media_summary", "uncertain"] as const;
-
-function firstParam(value: string | string[] | undefined): string {
-  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
-}
-
-function parseFilters(params: Record<string, string | string[] | undefined>): ViewpointFilters {
-  const quoteType = firstParam(params.quote_type);
-  return {
-    q: firstParam(params.q),
-    person_id: firstParam(params.person_id),
-    quote_type: quoteTypeOptions.some((option) => option === quoteType)
-      ? (quoteType as ViewpointFilters["quote_type"])
-      : ""
-  };
-}
-
-function countSignalsByPerson(cards: Awaited<ReturnType<typeof getViewpoints>>): Map<number, number> {
-  const counts = new Map<number, number>();
-  for (const card of cards) {
-    counts.set(card.person_id, (counts.get(card.person_id) ?? 0) + 1);
-  }
-  return counts;
-}
-
-export default async function HomePage({ searchParams }: HomePageProps) {
-  const filters = parseFilters((await searchParams) ?? {});
-  const listFilters = {
-    q: filters.q,
-    quote_type: filters.quote_type
-  };
-  const [people, allMatchingViewpoints] = await Promise.all([getPeople(), getViewpoints(listFilters)]);
-  const signalCounts = countSignalsByPerson(allMatchingViewpoints);
-  const requestedPersonId = filters.person_id ? Number(filters.person_id) : undefined;
-  const activePersonId =
-    requestedPersonId && people.some((person) => person.id === requestedPersonId)
-      ? requestedPersonId
-      : allMatchingViewpoints[0]?.person_id ?? people[0]?.id ?? 0;
-  const viewpoints = allMatchingViewpoints.filter((card) => card.person_id === activePersonId);
-
+export default function HomePage() {
   return (
-    <>
-      <section className="page-heading">
-        <div>
-          <p className="kicker">Opinion intelligence</p>
-          <h1>Career signals from public AI viewpoints.</h1>
-        </div>
+    <section className="entry-page" aria-labelledby="entry-title">
+      <div className="entry-heading">
+        <p className="kicker">AI-ROS Signal Engine</p>
+        <h1 id="entry-title">Choose how you want to think today.</h1>
         <p>
-          Track how AI leaders talk about work, learning, productivity, and growth.
-          Every card keeps the quote type, source evidence, and AI estimate labels visible.
+          Read verified public AI signals, or start from your own idea and ask the system what evidence is needed.
         </p>
-      </section>
-      <form className="filter-bar" action="/">
-        <label>
-          <span>Search</span>
-          <input name="q" type="search" defaultValue={filters.q} placeholder="career, learning, source..." />
-        </label>
-        <label>
-          <span>Quote type</span>
-          <select name="quote_type" defaultValue={filters.quote_type}>
-            <option value="">All quote types</option>
-            {quoteTypeOptions.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="submit">Apply</button>
-      </form>
-      <PersonTabs people={people} activePersonId={activePersonId} signalCounts={signalCounts} filters={filters} />
-      <section className="stack">
-        {viewpoints.length > 0 ? (
-          viewpoints.map((card) => <ViewpointCard key={card.id} card={card} />)
-        ) : (
-          <p className="empty-state">No approved viewpoint cards match these filters.</p>
-        )}
-      </section>
-    </>
+      </div>
+      <div className="entry-grid">
+        <Link className="entry-card" href="/signals">
+          <span>Read Signals</span>
+          <strong>读信息</strong>
+          <p>查看已抓取、已分析、可审核的 AI 人物信号。</p>
+        </Link>
+        <Link className="entry-card" href="/ideas">
+          <span>Review Idea</span>
+          <strong>验证想法</strong>
+          <p>输入一个想法，让系统拆解假设、匹配已有证据，并告诉你下一步该查什么。</p>
+        </Link>
+      </div>
+    </section>
   );
 }

@@ -196,3 +196,44 @@ def test_review_queue_and_approval() -> None:
     reviewed = review_response.json()["viewpoint_card"]
     assert reviewed["review_status"] == "approved"
     assert reviewed["human_reviewed"] is True
+
+
+def test_idea_review_endpoint_matches_approved_signal_cards() -> None:
+    client = make_test_client()
+    person_id = client.get("/people").json()[0]["id"]
+    client.post(
+        "/raw-items/manual",
+        json={
+            "person_id": person_id,
+            "source_id": 1,
+            "title": "AI coding agents and learning",
+            "source_url": "https://example.com/ai-coding-agents",
+            "raw_text": "AI coding agents will change how developers work, learn, and review software.",
+        },
+    )
+
+    response = client.post(
+        "/ideas/review",
+        json={"idea": "AI coding agents can help developers learn faster."},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["idea"] == "AI coding agents can help developers learn faster."
+    assert body["preliminary_judgment"] in {"partially_supported", "worth_tracking"}
+    assert body["matched_signals"]
+    assert body["matched_signals"][0]["source_url"] == "https://example.com/ai-coding-agents"
+    assert "resonance_reason_zh" in body
+    assert "five_dimension_judgment" in body
+    assert "career" in body["five_dimension_judgment"]
+    assert "knowledge_deposit_value_zh" in body
+    assert body["generation_meta"]["provider"] == "local_rules"
+    assert body["generation_meta"]["persisted"] is False
+
+
+def test_idea_review_endpoint_requires_non_empty_idea() -> None:
+    client = make_test_client()
+
+    response = client.post("/ideas/review", json={"idea": ""})
+
+    assert response.status_code == 422

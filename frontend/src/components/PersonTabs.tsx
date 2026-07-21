@@ -17,7 +17,7 @@ function tabHref(person: Person, filters: ViewpointFilters): string {
   if (filters.quote_type) {
     params.set("quote_type", filters.quote_type);
   }
-  return `/?${params.toString()}`;
+  return `/signals?${params.toString()}`;
 }
 
 export function PersonTabs({ people, activePersonId, signalCounts, filters }: PersonTabsProps) {

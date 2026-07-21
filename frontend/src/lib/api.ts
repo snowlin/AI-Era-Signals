@@ -4,7 +4,7 @@ import {
   fallbackReviewCards,
   fallbackViewpoints
 } from "./fallback-data";
-import type { DailyReport, Person, ViewpointCard } from "./types";
+import type { DailyReport, IdeaReviewRequest, IdeaReviewResponse, Person, ViewpointCard } from "./types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -28,6 +28,21 @@ async function fetchJson<T>(path: string, fallback: T): Promise<T> {
   } catch {
     return fallback;
   }
+}
+
+async function postJson<TResponse, TRequest>(path: string, payload: TRequest): Promise<TResponse> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload),
+    cache: "no-store"
+  });
+  if (!response.ok) {
+    throw new Error(`Request failed with status ${response.status}`);
+  }
+  return (await response.json()) as TResponse;
 }
 
 function attachPeople(cards: ViewpointCard[], people: Person[]): ViewpointCard[] {
@@ -134,4 +149,8 @@ export async function getDailyReport(): Promise<DailyReport> {
     generated_at: new Date().toISOString(),
     top_cards: cards.slice(0, 3)
   };
+}
+
+export async function reviewIdea(payload: IdeaReviewRequest): Promise<IdeaReviewResponse> {
+  return postJson<IdeaReviewResponse, IdeaReviewRequest>("/ideas/review", payload);
 }

@@ -10,6 +10,8 @@ from app.database import get_db
 from app.models import Person, RawItem, ViewpointCard
 from app.schemas import (
     HealthResponse,
+    IdeaReviewRequest,
+    IdeaReviewResponse,
     ManualRawItemCreate,
     ManualRawItemResponse,
     PersonResponse,
@@ -17,6 +19,7 @@ from app.schemas import (
     ReviewResponse,
     ViewpointCardResponse,
 )
+from app.services.idea_review import IdeaReviewInput, review_idea
 from app.services.ingestion import ManualRawItemInput, ingest_manual_raw_item
 from app.services.review import list_pending_review_cards, review_viewpoint_card
 
@@ -108,3 +111,12 @@ def review_viewpoint(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return ReviewResponse(viewpoint_card=card)
+
+
+@router.post("/ideas/review", response_model=IdeaReviewResponse)
+def review_idea_endpoint(
+    payload: IdeaReviewRequest,
+    db: Session = Depends(get_db),
+) -> IdeaReviewResponse:
+    result = review_idea(db, IdeaReviewInput(idea=payload.idea))
+    return IdeaReviewResponse.model_validate(result)
