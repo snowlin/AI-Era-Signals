@@ -106,6 +106,26 @@ def test_review_idea_returns_insufficient_evidence_without_matches() -> None:
     assert "需要补充" in result.next_actions_zh[0]
 
 
+def test_review_idea_skips_ollama_when_no_approved_signal_matches(monkeypatch) -> None:
+    db = make_session()
+    seed_viewpoint(db)
+
+    def fake_urlopen(request, timeout):
+        raise AssertionError("Ollama should not be called without matched evidence")
+
+    monkeypatch.setattr(idea_review_module.settings, "insight_agent_provider", "ollama")
+    monkeypatch.setattr(idea_review_module.request, "urlopen", fake_urlopen)
+
+    result = review_idea(db, IdeaReviewInput(idea="是否有读论文的模型"))
+
+    assert result.preliminary_judgment == "insufficient_evidence"
+    assert result.matched_signals == []
+    assert result.generation_meta["provider"] == "local_rules"
+    assert result.generation_meta["fallback_used"] is False
+    assert result.generation_meta["skip_reason"] == "no_matched_signals"
+    assert "attempted_provider" not in result.generation_meta
+
+
 def test_review_idea_uses_ollama_thought_agent_when_configured(monkeypatch) -> None:
     db = make_session()
     seed_viewpoint(db)

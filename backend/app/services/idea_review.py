@@ -84,7 +84,12 @@ def review_idea(db: Session, review_input: IdeaReviewInput, max_matches: int = 5
     idea = _compact(review_input.idea)
     matches = _rank_matching_cards(db, idea, max_matches=max_matches)
     matched_signals = [_to_matched_signal(card, idea) for card in matches]
-    thought = get_idea_thought_agent().analyze(IdeaThoughtInput(idea=idea, matched_signals=matched_signals))
+    if matched_signals:
+        thought = get_idea_thought_agent().analyze(IdeaThoughtInput(idea=idea, matched_signals=matched_signals))
+        generation_meta = thought.generation_meta
+    else:
+        thought = LocalIdeaThoughtAgent().analyze(IdeaThoughtInput(idea=idea, matched_signals=[]))
+        generation_meta = {**thought.generation_meta, "skip_reason": "no_matched_signals"}
     return IdeaReviewResult(
         idea=idea,
         preliminary_judgment=thought.preliminary_judgment,
@@ -96,7 +101,7 @@ def review_idea(db: Session, review_input: IdeaReviewInput, max_matches: int = 5
         evidence_gaps_zh=thought.evidence_gaps_zh,
         next_actions_zh=thought.next_actions_zh,
         knowledge_deposit_value_zh=thought.knowledge_deposit_value_zh,
-        generation_meta={**thought.generation_meta, "matched_count": len(matched_signals), "persisted": False},
+        generation_meta={**generation_meta, "matched_count": len(matched_signals), "persisted": False},
     )
 
 

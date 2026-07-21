@@ -88,6 +88,14 @@ Next.js 服务端转发到 FastAPI `POST /ideas/review`
 
 ↓
 
+如果 `matched_signals` 为空，直接返回 `insufficient_evidence`，不调用 Ollama。`generation_meta.provider` 为 `local_rules`，并带有 `skip_reason: no_matched_signals`
+
+↓
+
+如果 `matched_signals` 非空：
+
+↓
+
 `get_idea_thought_agent()`
 
 ↓
