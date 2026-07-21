@@ -73,6 +73,7 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
   ].filter((entry): entry is string => Boolean(entry));
   const sourceTitle = card.source_title.trim() || card.viewpoint;
   const publishedDate = card.source_published_at ? formatPublishedDate(card.source_published_at) : "未提供";
+  const reviewNote = card.review_note.trim();
 
   return (
     <article className={`viewpoint-card ${variant === "review" ? "viewpoint-card-review" : ""}`}>
@@ -124,6 +125,12 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
               <li key={entry}>{entry}</li>
             ))}
           </ul>
+        </section>
+      ) : null}
+      {reviewNote ? (
+        <section className="human-review-note" aria-label="Human review note">
+          <h3>审核备注</h3>
+          <p>{reviewNote}</p>
         </section>
       ) : null}
       <div className="bilingual-signal">

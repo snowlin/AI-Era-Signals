@@ -94,6 +94,7 @@ class ViewpointCard(TimestampMixin, Base):
     evidence_excerpt: Mapped[str] = mapped_column(Text, nullable=False)
     source_url: Mapped[str] = mapped_column(String(500), nullable=False)
     review_status: Mapped[str] = mapped_column(String(40), nullable=False, default="pending")
+    review_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
     human_reviewed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     raw_item: Mapped[RawItem] = relationship(back_populates="viewpoint_cards")

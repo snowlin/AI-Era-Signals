@@ -13,8 +13,9 @@ async function reviewAction(_previousState: ReviewActionState, formData: FormDat
 
   const viewpointId = Number(formData.get("viewpoint_id"));
   const reviewStatus = formData.get("review_status") as ReviewStatus;
+  const reviewNote = String(formData.get("review_note") ?? "");
   try {
-    await reviewViewpointCard(viewpointId, reviewStatus);
+    await reviewViewpointCard(viewpointId, reviewStatus, reviewNote);
     revalidatePath("/review");
     revalidatePath("/");
     revalidatePath("/reports/daily");
@@ -62,7 +63,12 @@ export default async function ReviewPage() {
             <section className="review-judgment-section" aria-label="AI-ROS judgment">
               <ResonanceReviewPanel card={card} />
             </section>
-            <ReviewActions action={reviewAction} sourceUrl={card.source_url} viewpointId={card.id} />
+            <ReviewActions
+              action={reviewAction}
+              reviewNote={card.review_note}
+              sourceUrl={card.source_url}
+              viewpointId={card.id}
+            />
           </div>
         ))}
       </section>

@@ -51,6 +51,7 @@ def ensure_sqlite_schema() -> None:
             "VARCHAR(40) NOT NULL DEFAULT 'not_exported'"
         ),
         "generation_meta": "ALTER TABLE viewpoint_cards ADD COLUMN generation_meta JSON NOT NULL DEFAULT '{}'",
+        "review_note": "ALTER TABLE viewpoint_cards ADD COLUMN review_note TEXT NOT NULL DEFAULT ''",
     }
     with engine.begin() as connection:
         for column_name, statement in migrations.items():

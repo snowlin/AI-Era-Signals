@@ -111,7 +111,7 @@ def review_viewpoint(
     db: Session = Depends(get_db),
 ) -> ReviewResponse:
     try:
-        card = review_viewpoint_card(db, viewpoint_id, payload.review_status)
+        card = review_viewpoint_card(db, viewpoint_id, payload.review_status, payload.review_note)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return ReviewResponse(viewpoint_card=card)

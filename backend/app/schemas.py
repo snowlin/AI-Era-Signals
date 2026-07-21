@@ -62,6 +62,7 @@ class ViewpointCardResponse(BaseModel):
     evidence_excerpt: str
     source_url: str
     review_status: str
+    review_note: str
     human_reviewed: bool
 
     model_config = ConfigDict(from_attributes=True)
@@ -87,6 +88,7 @@ class ManualRawItemResponse(BaseModel):
 
 class ReviewRequest(BaseModel):
     review_status: str
+    review_note: str = Field(default="", max_length=2000)
 
 
 class ReviewResponse(BaseModel):

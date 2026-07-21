@@ -776,12 +776,41 @@ th {
 }
 
 .review-actions {
-  align-items: center;
   border-top: 1px solid var(--line);
+  display: grid;
+  gap: 12px;
+  padding: 16px 22px 18px;
+}
+
+.review-note-field {
+  display: grid;
+  gap: 8px;
+}
+
+.review-note-field span {
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.review-note-field textarea {
+  background: rgba(255, 253, 247, 0.88);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+  min-height: 86px;
+  padding: 12px;
+  resize: vertical;
+}
+
+.review-action-row {
+  align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   justify-content: flex-end;
-  padding: 16px 22px 18px;
 }
 
 .source-check-action {
@@ -791,6 +820,12 @@ th {
   font-weight: 900;
   padding: 9px 14px;
   text-decoration: none;
+}
+
+.source-open-action {
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 800;
 }
 
 button {
@@ -855,7 +890,22 @@ button:disabled {
 .review-error {
   color: var(--red);
   font-size: 0.9rem;
-  margin: 0 auto 0 0;
+  margin: 0;
+}
+
+.human-review-note {
+  border-left: 4px solid var(--accent-strong);
+  color: var(--muted);
+  padding-left: 14px;
+}
+
+.human-review-note h3 {
+  color: var(--accent);
+}
+
+.human-review-note p {
+  line-height: 1.6;
+  margin: 0;
 }
 
 .idea-review-layout {

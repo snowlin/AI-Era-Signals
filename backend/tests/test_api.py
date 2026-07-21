@@ -196,12 +196,13 @@ def test_review_queue_and_approval() -> None:
 
     review_response = client.post(
         f"/viewpoints/{card['id']}/review",
-        json={"review_status": "approved"},
+        json={"review_status": "approved", "review_note": "Useful enough for my AI-ROS product notes."},
     )
 
     assert review_response.status_code == 200
     reviewed = review_response.json()["viewpoint_card"]
     assert reviewed["review_status"] == "approved"
+    assert reviewed["review_note"] == "Useful enough for my AI-ROS product notes."
     assert reviewed["human_reviewed"] is True
 
 

@@ -88,6 +88,7 @@ export type ViewpointCard = {
   evidence_excerpt: string;
   source_url: string;
   review_status: "pending" | "approved" | "rejected";
+  review_note: string;
   human_reviewed: boolean;
   person?: Person;
 };

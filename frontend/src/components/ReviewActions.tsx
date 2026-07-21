@@ -13,6 +13,7 @@ export type ReviewActionState = {
 type ReviewActionsProps = {
   action: (previousState: ReviewActionState, formData: FormData) => Promise<ReviewActionState>;
   sourceUrl: string;
+  reviewNote: string;
   viewpointId: number;
 };
 
@@ -22,7 +23,7 @@ export const initialReviewActionState: ReviewActionState = {
   viewpointId: null
 };
 
-export function ReviewActions({ action, sourceUrl, viewpointId }: ReviewActionsProps) {
+export function ReviewActions({ action, sourceUrl, reviewNote, viewpointId }: ReviewActionsProps) {
   const [pendingStatus, setPendingStatus] = useState<ReviewStatus | null>(null);
   const [state, formAction, isPending] = useActionState(action, initialReviewActionState);
   const appState = useAppStore();
@@ -48,32 +49,54 @@ export function ReviewActions({ action, sourceUrl, viewpointId }: ReviewActionsP
   return (
     <form action={formAction} className="review-actions">
       <input name="viewpoint_id" type="hidden" value={viewpointId} />
+      <label className="review-note-field">
+        <span>审核备注</span>
+        <textarea
+          defaultValue={reviewNote}
+          disabled={isSubmitting}
+          name="review_note"
+          placeholder="写下你为什么保存、为什么需要核对来源、或为什么跳过。"
+          rows={3}
+        />
+      </label>
       {errorMessage ? (
         <p className="review-error" role="alert">
           {errorMessage}
         </p>
       ) : null}
-      <button
-        disabled={isSubmitting}
-        name="review_status"
-        onClick={() => setPendingStatus("approved")}
-        type="submit"
-        value="approved"
-      >
-        {isSubmitting && pendingStatus === "approved" ? "Approving..." : "Approve signal"}
-      </button>
-      <a className="source-check-action" href={sourceUrl} target="_blank" rel="noreferrer">
-        Needs source check
-      </a>
-      <button
-        disabled={isSubmitting}
-        name="review_status"
-        onClick={() => setPendingStatus("rejected")}
-        type="submit"
-        value="rejected"
-      >
-        {isSubmitting && pendingStatus === "rejected" ? "Skipping..." : "Skip"}
-      </button>
+      <div className="review-action-row">
+        <button
+          disabled={isSubmitting}
+          name="review_status"
+          onClick={() => setPendingStatus("approved")}
+          type="submit"
+          value="approved"
+        >
+          {isSubmitting && pendingStatus === "approved" ? "Approving..." : "Approve signal"}
+        </button>
+        <button
+          className="source-check-action"
+          disabled={isSubmitting}
+          name="review_status"
+          onClick={() => setPendingStatus("pending")}
+          type="submit"
+          value="pending"
+        >
+          {isSubmitting && pendingStatus === "pending" ? "Saving note..." : "Needs source check"}
+        </button>
+        <button
+          disabled={isSubmitting}
+          name="review_status"
+          onClick={() => setPendingStatus("rejected")}
+          type="submit"
+          value="rejected"
+        >
+          {isSubmitting && pendingStatus === "rejected" ? "Skipping..." : "Skip"}
+        </button>
+        <a className="source-open-action" href={sourceUrl} target="_blank" rel="noreferrer">
+          Open source
+        </a>
+      </div>
     </form>
   );
 }

@@ -19,16 +19,18 @@ def review_viewpoint_card(
     db: Session,
     viewpoint_id: int,
     review_status: str,
+    review_note: str = "",
 ) -> ViewpointCard:
-    if review_status not in {"approved", "rejected"}:
-        raise ValueError("review_status must be approved or rejected")
+    if review_status not in {"approved", "pending", "rejected"}:
+        raise ValueError("review_status must be approved, pending, or rejected")
 
     card = db.get(ViewpointCard, viewpoint_id)
     if card is None:
         raise ValueError(f"Viewpoint card {viewpoint_id} was not found")
 
     card.review_status = review_status
-    card.human_reviewed = True
+    card.review_note = review_note.strip()
+    card.human_reviewed = review_status != "pending"
     db.commit()
     db.refresh(card)
     return card

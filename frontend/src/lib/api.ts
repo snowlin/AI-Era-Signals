@@ -16,7 +16,7 @@ export type ViewpointFilters = {
   created_to?: string;
 };
 
-export type ReviewStatus = "approved" | "rejected";
+export type ReviewStatus = "approved" | "pending" | "rejected";
 
 export type DataSourceMeta = {
   sourceMode: "backend" | "fallback";
@@ -186,6 +186,7 @@ function normalizeViewpointCard(card: ViewpointCard): ViewpointCard {
     decision_notes: normalizeString(card.decision_notes),
     reusable_principle: normalizeString(card.reusable_principle),
     knowledge_export_status: normalizeKnowledgeExportStatus(card.knowledge_export_status),
+    review_note: normalizeString(card.review_note),
     generation_meta: normalizeGenerationMeta(card.generation_meta)
   };
 }
@@ -342,13 +343,17 @@ export async function getReviewQueueWithMeta(): Promise<DataResult<ViewpointCard
   };
 }
 
-export async function reviewViewpointCard(viewpointId: number, reviewStatus: ReviewStatus): Promise<ViewpointCard> {
+export async function reviewViewpointCard(
+  viewpointId: number,
+  reviewStatus: ReviewStatus,
+  reviewNote: string
+): Promise<ViewpointCard> {
   const response = await fetch(`${API_BASE_URL}/viewpoints/${viewpointId}/review`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
     },
-    body: JSON.stringify({ review_status: reviewStatus }),
+    body: JSON.stringify({ review_status: reviewStatus, review_note: reviewNote }),
     cache: "no-store"
   });
 

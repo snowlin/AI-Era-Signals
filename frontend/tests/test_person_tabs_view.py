@@ -49,6 +49,13 @@ def test_viewpoint_card_shows_source_metadata_and_time():
     assert "卡片生成" not in source
 
 
+def test_viewpoint_card_shows_human_review_note_when_present():
+    source = VIEWPOINT_CARD.read_text()
+    assert "card.review_note.trim()" in source
+    assert "审核备注" in source
+    assert 'className="human-review-note"' in source
+
+
 def test_viewpoint_card_displays_ai_ros_thought_fields():
     source = VIEWPOINT_CARD.read_text()
     assert "AI-ROS thought layer" in source

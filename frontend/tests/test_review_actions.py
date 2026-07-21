@@ -9,11 +9,11 @@ CSS = ROOT / "src" / "app" / "globals.css"
 
 def test_api_exposes_review_write_helper():
     source = API.read_text()
-    assert 'export type ReviewStatus = "approved" | "rejected";' in source
+    assert 'export type ReviewStatus = "approved" | "pending" | "rejected";' in source
     assert "export async function reviewViewpointCard(" in source
     assert "export async function getReviewQueueWithMeta()" in source
     assert 'method: "POST"' in source
-    assert "JSON.stringify({ review_status: reviewStatus })" in source
+    assert "JSON.stringify({ review_status: reviewStatus, review_note: reviewNote })" in source
     assert "const payload = (await response.json()) as { viewpoint_card: ViewpointCard };" in source
     assert "return normalizeViewpointCard(payload.viewpoint_card);" in source
 
@@ -25,7 +25,8 @@ def test_review_page_posts_approve_and_reject_actions():
     assert 'import { getReviewQueueWithMeta, reviewViewpointCard } from "@/lib/api";' in source
     assert 'async function reviewAction(_previousState: ReviewActionState, formData: FormData)' in source
     assert '"use server";' in source
-    assert 'await reviewViewpointCard(viewpointId, reviewStatus);' in source
+    assert 'const reviewNote = String(formData.get("review_note") ?? "");' in source
+    assert 'await reviewViewpointCard(viewpointId, reviewStatus, reviewNote);' in source
     assert 'revalidatePath("/review");' in source
     assert 'revalidatePath("/");' in source
     assert 'revalidatePath("/reports/daily");' in source
@@ -48,15 +49,20 @@ def test_review_actions_component_tracks_loading_and_errors():
     assert 'type: "reviewSubmissionFailed"' in source
     assert 'role="alert"' in source
     assert "Approving..." in source
+    assert "Saving note..." in source
     assert "Skipping..." in source
     assert "Approve signal" in source
     assert "Save to AI-ROS" not in source
     assert "Needs source check" in source
     assert "Skip" in source
+    assert 'name="review_note"' in source
+    assert "审核备注" in source
+    assert "写下你为什么保存" in source
     assert "disabled={isSubmitting}" in source
     assert 'name="viewpoint_id"' in source
     assert 'name="review_status"' in source
     assert 'value="approved"' in source
+    assert 'value="pending"' in source
     assert 'value="rejected"' in source
     assert "sourceUrl" in source
 
@@ -69,6 +75,8 @@ def test_review_action_buttons_look_clickable():
     assert "background: var(--accent-strong)" in source
     assert '.review-actions button[value="rejected"]' in source
     assert "color: var(--red)" in source
+    assert ".review-note-field" in source
+    assert ".review-note-field textarea" in source
     assert ".source-check-action" in source
     assert ".review-actions button:not(:disabled):hover" in source
     assert ".review-actions button:focus-visible" in source

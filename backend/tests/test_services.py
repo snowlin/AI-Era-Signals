@@ -94,6 +94,33 @@ def test_relevant_manual_item_records_generation_meta() -> None:
     assert card.generation_meta["thought"]["fallback_used"] is False
 
 
+def test_review_viewpoint_card_records_human_review_note() -> None:
+    db = make_session()
+    person, source = seed_person_and_source(db)
+    _, card = ingest_manual_raw_item(
+        db,
+        ManualRawItemInput(
+            person_id=person.id,
+            source_id=source.id,
+            title="AI work source needs judgment",
+            source_url="https://example.com/review-note",
+            raw_text="AI will change how people work and learn.",
+        ),
+    )
+
+    assert card is not None
+    reviewed = review_viewpoint_card(
+        db,
+        card.id,
+        "approved",
+        "  Save because it connects to my product decision library.  ",
+    )
+
+    assert reviewed.review_status == "approved"
+    assert reviewed.review_note == "Save because it connects to my product decision library."
+    assert reviewed.human_reviewed is True
+
+
 def test_relevant_manual_item_uses_insight_agent_for_implications() -> None:
     db = make_session()
     person, source = seed_person_and_source(db)
