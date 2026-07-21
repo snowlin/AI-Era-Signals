@@ -155,6 +155,40 @@ main {
   padding: 22px;
 }
 
+.data-source-status {
+  align-items: center;
+  background: rgba(255, 253, 247, 0.78);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: -4px 0 18px;
+  padding: 9px 12px;
+}
+
+.data-source-status span {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+.data-source-status strong {
+  color: var(--ink);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.source-backend {
+  border-left: 4px solid var(--accent);
+}
+
+.source-fallback {
+  background: #fff7f4;
+  border-color: rgba(164, 61, 44, 0.42);
+  border-left: 4px solid var(--red);
+}
+
 .person-tabs {
   display: flex;
   gap: 8px;
@@ -200,6 +234,13 @@ main {
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   padding: 22px;
+}
+
+.viewpoint-card-review {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
 }
 
 .card-topline,
@@ -259,21 +300,57 @@ main {
 }
 
 .score-pill {
-  display: grid;
-  gap: 2px;
-  border: 1px solid var(--line);
-  padding: 9px 10px;
   background: #f7f2e6;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 5px;
+  min-height: 128px;
+  padding: 11px 12px;
 }
 
 .score-pill strong {
   font-size: 1.35rem;
+  line-height: 1;
 }
 
 .score-pill em {
   color: var(--muted);
   font-size: 0.72rem;
   font-style: normal;
+  line-height: 1.35;
+}
+
+.score-pill small {
+  color: var(--accent-strong);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.generation-meta {
+  border: 1px solid var(--line);
+  color: var(--muted);
+  margin-bottom: 18px;
+  padding: 10px 12px;
+}
+
+.generation-meta h3 {
+  color: var(--accent-strong);
+  margin-bottom: 6px;
+}
+
+.generation-meta ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.generation-meta li {
+  font-size: 0.72rem;
+  line-height: 1.35;
 }
 
 .bilingual-signal {
@@ -349,10 +426,20 @@ blockquote {
   text-transform: uppercase;
 }
 
+.thought-layer-pending p {
+  color: var(--muted);
+  line-height: 1.65;
+  margin: 0;
+}
+
 .thought-grid {
   display: grid;
   gap: 12px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.thought-grid-v2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .thought-grid section {
@@ -363,6 +450,62 @@ blockquote {
 
 .thought-grid p {
   margin: 0;
+}
+
+.dimension-list,
+.action-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.dimension-item {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+  padding-top: 8px;
+}
+
+.dimension-item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.dimension-item strong,
+.action-list strong,
+.thought-grid small {
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.dimension-item small,
+.thought-grid small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.action-list {
+  list-style: none;
+  padding: 0;
+}
+
+.action-list li {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+  padding-top: 8px;
+}
+
+.action-list li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.principle-line {
+  border-top: 1px solid var(--line);
+  margin-top: 8px !important;
+  padding-top: 8px;
 }
 
 blockquote {
@@ -405,11 +548,122 @@ th {
 
 .review-frame {
   display: grid;
+  gap: 12px;
+}
+
+.review-signal-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  display: grid;
+}
+
+.review-source-section {
+  padding: 22px;
+}
+
+.review-judgment-section {
+  background: #fffaf0;
+  border-top: 1px solid var(--line);
+  padding: 18px 22px;
+}
+
+.resonance-review-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.resonance-review-heading {
+  align-items: start;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr auto;
+}
+
+.resonance-review-heading .kicker {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.resonance-review-heading h3 {
+  font-size: 1.25rem;
+  margin: 0;
+}
+
+.resonance-review-heading strong {
+  background: var(--accent-strong);
+  color: var(--panel);
+  font-weight: 900;
+  padding: 7px 10px;
+}
+
+.resonance-summary-strip {
+  display: grid;
   gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.resonance-summary-strip section,
+.resonance-risk-list {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 13px;
+}
+
+.resonance-summary-strip h4,
+.resonance-risk-list h4 {
+  font-size: 0.82rem;
+  margin: 0 0 8px;
+  text-transform: uppercase;
+}
+
+.resonance-summary-strip p,
+.resonance-risk-list p {
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 0;
+}
+
+.resonance-summary-strip ul,
+.resonance-risk-list ul {
+  display: grid;
+  gap: 7px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.resonance-summary-strip li {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.resonance-risk-list {
+  margin-top: 10px;
+}
+
+.resonance-risk-list li {
+  color: var(--red);
+  line-height: 1.5;
 }
 
 .review-actions {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 12px;
   justify-content: flex-end;
+  padding: 16px 22px 18px;
+}
+
+.source-check-action {
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 18px rgba(36, 31, 20, 0.1);
+  color: var(--accent);
+  font-weight: 900;
+  padding: 9px 14px;
+  text-decoration: none;
 }
 
 button {
@@ -417,6 +671,52 @@ button {
   background: #eee7d9;
   color: var(--muted);
   padding: 9px 14px;
+}
+
+.review-actions button {
+  box-shadow: 0 8px 18px rgba(36, 31, 20, 0.12);
+  cursor: pointer;
+  font-weight: 800;
+  min-width: 118px;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
+}
+
+.review-actions button[value="approved"] {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: var(--panel);
+}
+
+.review-actions button[value="rejected"] {
+  background: var(--panel);
+  border-color: rgba(164, 61, 44, 0.56);
+  color: var(--red);
+}
+
+.review-actions button:not(:disabled):hover {
+  box-shadow: 0 12px 24px rgba(36, 31, 20, 0.18);
+  transform: translateY(-1px);
+}
+
+.review-actions button:focus-visible {
+  outline: 3px solid rgba(181, 105, 18, 0.42);
+  outline-offset: 3px;
+}
+
+button:disabled {
+  cursor: progress;
+  opacity: 0.62;
+}
+
+.review-error {
+  color: var(--red);
+  font-size: 0.9rem;
+  margin: 0 auto 0 0;
 }
 
 @media (max-width: 760px) {

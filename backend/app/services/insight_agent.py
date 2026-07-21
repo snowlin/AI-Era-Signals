@@ -1,18 +1,19 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import json
 import re
 from typing import Protocol
 from urllib import request
 
 from app.config import settings
+from app.services.ollama_debug import log_ollama_failure, log_ollama_request, log_ollama_success, raise_if_ollama_strict
+from app.services.observability import trace_ollama
+from app.prompts import INSIGHT_AGENT_INSTRUCTIONS
 
 
 GENERIC_CAREER_TEMPLATE = "该信号来自原始来源文本，适合先进入人工复核后再用于职业判断。"
 GENERIC_GROWTH_TEMPLATE = "可结合原文判断其对学习主题、工具使用或技能变化的启发。"
-OLLAMA_UNAVAILABLE_CAREER = "Ollama 未生成有效职业影响。请先在 Review 中核对来源证据，再决定是否发布。"
-OLLAMA_UNAVAILABLE_GROWTH = "Ollama 未生成有效成长影响。请先在 Review 中核对来源证据，再补充学习或能力建议。"
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,7 @@ class InsightResult:
     growth_implication_zh: str
     confidence_reason: str
     needs_review: bool
+    generation_meta: dict[str, object] = field(default_factory=dict)
 
 
 class InsightAgent(Protocol):
@@ -68,6 +70,12 @@ class LocalInsightAgent:
             growth_implication_zh=growth,
             confidence_reason=reason,
             needs_review=thin_evidence,
+            generation_meta={
+                "provider": "local",
+                "model": "",
+                "fallback_used": False,
+                "reason": "local insight rules",
+            },
         )
 
     def _career_implication(self, insight_input: InsightInput, lowered: str) -> str:
@@ -143,14 +151,28 @@ class OpenAIInsightAgent:
                 growth_implication_zh=payload["growth_implication_zh"],
                 confidence_reason=payload["confidence_reason"],
                 needs_review=payload["needs_review"],
+                generation_meta={
+                    "provider": "openai",
+                    "model": self.model,
+                    "fallback_used": False,
+                    "reason": "openai insight agent",
+                },
             )
-        except Exception:
+        except Exception as exc:
             fallback = self.fallback_agent.analyze(insight_input)
             return InsightResult(
                 career_implication_zh=fallback.career_implication_zh,
                 growth_implication_zh=fallback.growth_implication_zh,
                 confidence_reason=f"OpenAI 智能体不可用，已使用本地智能体。{fallback.confidence_reason}",
                 needs_review=True,
+                generation_meta={
+                    "provider": "local",
+                    "model": "",
+                    "fallback_used": True,
+                    "requested_provider": "openai",
+                    "requested_model": self.model,
+                    "reason": str(exc),
+                },
             )
 
 
@@ -189,30 +211,59 @@ class OllamaInsightAgent:
                 "num_predict": self.num_predict,
             },
         }
+        url = f"{self.base_url}/api/chat"
+        log_ollama_request(
+            "insight",
+            model=self.model,
+            url=url,
+            num_predict=self.num_predict,
+            timeout_seconds=self.timeout_seconds,
+        )
         try:
-            req = request.Request(
-                f"{self.base_url}/api/chat",
-                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with request.urlopen(req, timeout=self.timeout_seconds) as response:
-                response_payload = json.loads(response.read().decode("utf-8"))
-            content = _extract_ollama_content(response_payload)
+            with trace_ollama("insight", self.model, payload["messages"], payload["options"]) as trace_ctx:
+                req = request.Request(
+                    url,
+                    data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with request.urlopen(req, timeout=self.timeout_seconds) as response:
+                    response_payload = json.loads(response.read().decode("utf-8"))
+                content = _extract_ollama_content(response_payload)
+                if trace_ctx:
+                    trace_ctx.output = content
+                    trace_ctx.metadata = {"response_chars": len(content)}
+            log_ollama_success("insight", response_chars=len(content))
             parsed = _parse_json_object(content)
             return InsightResult(
                 career_implication_zh=_required_string(parsed, "career_implication_zh"),
                 growth_implication_zh=_required_string(parsed, "growth_implication_zh"),
                 confidence_reason=_required_string(parsed, "confidence_reason"),
                 needs_review=bool(parsed["needs_review"]),
+                generation_meta={
+                    "provider": "ollama",
+                    "model": self.model,
+                    "fallback_used": False,
+                    "reason": "ollama insight agent",
+                },
             )
         except Exception as exc:
+            log_ollama_failure("insight", error=exc)
+            raise_if_ollama_strict("insight", exc)
             fallback = self.fallback_agent.analyze(insight_input)
             return InsightResult(
-                career_implication_zh=OLLAMA_UNAVAILABLE_CAREER,
-                growth_implication_zh=OLLAMA_UNAVAILABLE_GROWTH,
+                career_implication_zh=fallback.career_implication_zh,
+                growth_implication_zh=fallback.growth_implication_zh,
                 confidence_reason=f"Ollama 智能体不可用，已使用本地规则回退。原因：{exc}. {fallback.confidence_reason}",
                 needs_review=True,
+                generation_meta={
+                    "provider": "local",
+                    "model": "",
+                    "fallback_used": True,
+                    "requested_provider": "ollama",
+                    "requested_model": self.model,
+                    "reason": str(exc),
+                },
             )
 
 
@@ -286,18 +337,6 @@ def _required_string(payload: dict[str, object], key: str) -> str:
         raise ValueError(f"Agent response missing non-empty string field: {key}")
     return value.strip()
 
-
-INSIGHT_AGENT_INSTRUCTIONS = """
-你是 AI Era Signals 的职业与成长洞察智能体。你的任务是把已抽取的真实来源证据，转化为中文的职业启示和成长启示。
-
-规则：
-1. 只能基于输入中的 title、viewpoint、evidence_excerpt、raw_text、person_name、organization、role_title 推断。
-2. 不要编造事件、数字、职位变化、公司政策或未出现在证据中的结论。
-3. career_implication_zh 聚焦职业判断：岗位、技能、行业、组织流程、风险或机会。
-4. growth_implication_zh 聚焦个人成长：学习主题、工具练习、判断力、复盘方式或能力组合。
-5. 如果证据太薄、来源只是一句泛泛标题，needs_review 必须为 true。
-6. 两条启示都要具体、可执行，不能输出模板话术。
-""".strip()
 
 
 INSIGHT_SCHEMA = {

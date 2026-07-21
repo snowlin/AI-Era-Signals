@@ -6,12 +6,11 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import RawItem, ViewpointCard
-from app.services.extraction import ExtractionResult, MockExtractionService
-from app.services.insight_agent import InsightAgent, InsightInput, get_insight_agent
+from app.services.extraction import ExtractionResult, MockExtractionService, create_extraction_service
+from app.services.insight_agent import InsightAgent, InsightInput, InsightResult, get_insight_agent
 from app.services.quality_filter import assess_item_quality
-
-
-DEFAULT_KNOWLEDGE_EXPORT_STATUS = "not_exported"
+from app.services.thought_agent import ThoughtAgent, get_thought_agent
+from app.services.thought_card_service import ThoughtCardFields, build_thought_card_fields
 
 
 @dataclass(frozen=True)
@@ -36,34 +35,12 @@ class ProcessingSummary:
     filtered_items: int = 0
 
 
-@dataclass(frozen=True)
-class ThoughtCardFields:
-    product_implication_zh: str
-    technical_implication_zh: str
-    startup_implication_zh: str
-    pattern_tags: list[str]
-    decision_notes: str
-    reusable_principle: str
-    knowledge_export_status: str = DEFAULT_KNOWLEDGE_EXPORT_STATUS
-
-
-def build_default_thought_card_fields(raw_item: RawItem, result: ExtractionResult) -> ThoughtCardFields:
-    source_anchor = raw_item.title.strip() or result.viewpoint.strip() or "this source item"
-    return ThoughtCardFields(
-        product_implication_zh=f"AI-ROS 待深化：基于「{source_anchor}」评估其对产品定位、用户需求或功能设计的启发。",
-        technical_implication_zh=f"AI-ROS 待深化：基于「{source_anchor}」评估其对架构、Agent、Workflow 或工具调用的启发。",
-        startup_implication_zh=f"AI-ROS 待深化：基于「{source_anchor}」评估其对市场机会、壁垒、分发或商业判断的启发。",
-        pattern_tags=[],
-        decision_notes=f"AI-ROS 待判断：人工复核来源证据后，再决定该信号是否进入 Pattern Library 或 Decision Library。",
-        reusable_principle=f"AI-ROS 待提炼：从「{source_anchor}」提炼可复用原则前，必须先确认来源可靠且证据充分。",
-    )
-
-
 def ingest_manual_raw_item(
     db: Session,
     item: ManualRawItemInput,
     extraction_service: MockExtractionService | None = None,
     insight_agent: InsightAgent | None = None,
+    thought_agent: ThoughtAgent | None = None,
 ) -> tuple[RawItem, ViewpointCard | None]:
     raw_item = RawItem(
         source_id=item.source_id,
@@ -77,10 +54,10 @@ def ingest_manual_raw_item(
     db.add(raw_item)
     db.flush()
 
-    extractor = extraction_service or MockExtractionService()
+    extractor = extraction_service or create_extraction_service()
     result = extractor.extract(item.raw_text)
 
-    card = apply_extraction_result(db, raw_item, result, insight_agent=insight_agent)
+    card = apply_extraction_result(db, raw_item, result, insight_agent=insight_agent, thought_agent=thought_agent)
     db.commit()
     db.refresh(raw_item)
     if card is not None:
@@ -93,6 +70,7 @@ def apply_extraction_result(
     raw_item: RawItem,
     result: ExtractionResult,
     insight_agent: InsightAgent | None = None,
+    thought_agent: ThoughtAgent | None = None,
 ) -> ViewpointCard | None:
     existing_card = db.scalar(select(ViewpointCard).where(ViewpointCard.raw_item_id == raw_item.id))
     if existing_card is not None:
@@ -122,7 +100,16 @@ def apply_extraction_result(
         or result.confidence_score < settings.review_confidence_threshold
         or insight.needs_review
     )
-    thought_fields = build_default_thought_card_fields(raw_item, result)
+    thought_fields = build_thought_card_fields(
+        raw_item,
+        result,
+        person_name=raw_item.person.name,
+        organization=raw_item.person.organization,
+        role_title=raw_item.person.role_title,
+        career_implication_zh=insight.career_implication_zh,
+        growth_implication_zh=insight.growth_implication_zh,
+        thought_agent=thought_agent,
+    )
     card = ViewpointCard(
         raw_item_id=raw_item.id,
         person_id=raw_item.person_id,
@@ -134,10 +121,19 @@ def apply_extraction_result(
         product_implication_zh=thought_fields.product_implication_zh,
         technical_implication_zh=thought_fields.technical_implication_zh,
         startup_implication_zh=thought_fields.startup_implication_zh,
+        resonance_reason_zh=thought_fields.resonance_reason_zh,
+        five_dimension_judgment=thought_fields.five_dimension_judgment,
+        next_actions=thought_fields.next_actions,
+        knowledge_deposit_value=thought_fields.knowledge_deposit_value,
         pattern_tags=thought_fields.pattern_tags,
         decision_notes=thought_fields.decision_notes,
         reusable_principle=thought_fields.reusable_principle,
         knowledge_export_status=thought_fields.knowledge_export_status,
+        generation_meta=build_generation_meta(
+            result=result,
+            insight=insight,
+            thought_fields=thought_fields,
+        ),
         career_relevance_score=result.career_relevance_score,
         growth_relevance_score=result.growth_relevance_score,
         confidence_score=result.confidence_score,
@@ -155,11 +151,13 @@ def process_pending_raw_items(
     db: Session,
     extraction_service: MockExtractionService | None = None,
     insight_agent: InsightAgent | None = None,
+    thought_agent: ThoughtAgent | None = None,
     limit: int = 50,
     statuses: list[str] | None = None,
 ) -> ProcessingSummary:
-    extractor = extraction_service or MockExtractionService()
+    extractor = extraction_service or create_extraction_service()
     agent = insight_agent or get_insight_agent()
+    ai_ros_agent = thought_agent or get_thought_agent()
     statuses = statuses or ["new", "failed"]
     raw_items = list(
         db.scalars(
@@ -191,7 +189,7 @@ def process_pending_raw_items(
 
                 raw_item.status = "processing"
                 result = extractor.extract(raw_item.raw_text)
-                card = apply_extraction_result(db, raw_item, result, insight_agent=agent)
+                card = apply_extraction_result(db, raw_item, result, insight_agent=agent, thought_agent=ai_ros_agent)
                 summary = ProcessingSummary(
                     processed=summary.processed + 1,
                     created_cards=summary.created_cards + (1 if card is not None else 0),
@@ -218,11 +216,13 @@ def process_pending_raw_items(
 def refresh_existing_card_insights(
     db: Session,
     insight_agent: InsightAgent | None = None,
+    thought_agent: ThoughtAgent | None = None,
     extraction_service: MockExtractionService | None = None,
     limit: int = 50,
 ) -> ProcessingSummary:
     agent = insight_agent or get_insight_agent()
-    extractor = extraction_service or MockExtractionService()
+    ai_ros_agent = thought_agent or get_thought_agent()
+    extractor = extraction_service or create_extraction_service()
     cards = list(
         db.scalars(
             select(ViewpointCard)
@@ -258,14 +258,32 @@ def refresh_existing_card_insights(
         )
         card.career_implication_zh = insight.career_implication_zh
         card.growth_implication_zh = insight.growth_implication_zh
-        thought_fields = build_default_thought_card_fields(raw_item, result)
+        thought_fields = build_thought_card_fields(
+            raw_item,
+            result,
+            person_name=card.person.name,
+            organization=card.person.organization,
+            role_title=card.person.role_title,
+            career_implication_zh=insight.career_implication_zh,
+            growth_implication_zh=insight.growth_implication_zh,
+            thought_agent=ai_ros_agent,
+        )
         card.product_implication_zh = thought_fields.product_implication_zh
         card.technical_implication_zh = thought_fields.technical_implication_zh
         card.startup_implication_zh = thought_fields.startup_implication_zh
+        card.resonance_reason_zh = thought_fields.resonance_reason_zh
+        card.five_dimension_judgment = thought_fields.five_dimension_judgment
+        card.next_actions = thought_fields.next_actions
+        card.knowledge_deposit_value = thought_fields.knowledge_deposit_value
         card.pattern_tags = thought_fields.pattern_tags
         card.decision_notes = thought_fields.decision_notes
         card.reusable_principle = thought_fields.reusable_principle
         card.knowledge_export_status = thought_fields.knowledge_export_status
+        card.generation_meta = build_generation_meta(
+            result=result,
+            insight=insight,
+            thought_fields=thought_fields,
+        )
         if insight.needs_review and not card.human_reviewed:
             card.review_status = "pending"
         summary = ProcessingSummary(
@@ -285,19 +303,24 @@ def refresh_existing_card_insights(
 
 def refresh_existing_thought_card_fields(
     db: Session,
+    thought_agent: ThoughtAgent | None = None,
     limit: int = 100,
+    missing_only: bool = False,
 ) -> ProcessingSummary:
+    ai_ros_agent = thought_agent or get_thought_agent()
     cards = list(
         db.scalars(
             select(ViewpointCard)
             .order_by(ViewpointCard.updated_at.asc())
-            .limit(limit)
         )
     )
+    if missing_only:
+        cards = [card for card in cards if _needs_thought_field_backfill(card)]
+    cards = cards[:limit]
     summary = ProcessingSummary()
 
     for card in cards:
-        thought_fields = build_default_thought_card_fields(
+        thought_fields = build_thought_card_fields(
             card.raw_item,
             ExtractionResult(
                 is_relevant=True,
@@ -311,14 +334,30 @@ def refresh_existing_thought_card_fields(
                 confidence_score=card.confidence_score,
                 evidence_excerpt=card.evidence_excerpt,
             ),
+            person_name=card.person.name,
+            organization=card.person.organization,
+            role_title=card.person.role_title,
+            career_implication_zh=card.career_implication_zh,
+            growth_implication_zh=card.growth_implication_zh,
+            thought_agent=ai_ros_agent,
         )
+        if missing_only and not _thought_fields_have_generated_content(thought_fields):
+            continue
         card.product_implication_zh = thought_fields.product_implication_zh
         card.technical_implication_zh = thought_fields.technical_implication_zh
         card.startup_implication_zh = thought_fields.startup_implication_zh
+        card.resonance_reason_zh = thought_fields.resonance_reason_zh
+        card.five_dimension_judgment = thought_fields.five_dimension_judgment
+        card.next_actions = thought_fields.next_actions
+        card.knowledge_deposit_value = thought_fields.knowledge_deposit_value
         card.pattern_tags = thought_fields.pattern_tags
         card.decision_notes = thought_fields.decision_notes
         card.reusable_principle = thought_fields.reusable_principle
         card.knowledge_export_status = thought_fields.knowledge_export_status
+        card.generation_meta = merge_generation_meta(
+            card.generation_meta,
+            thought=thought_fields.generation_meta,
+        )
         summary = ProcessingSummary(
             processed=summary.processed,
             created_cards=summary.created_cards,
@@ -332,6 +371,108 @@ def refresh_existing_thought_card_fields(
 
     db.commit()
     return summary
+
+
+def _needs_thought_field_backfill(card: ViewpointCard) -> bool:
+    if card.knowledge_export_status == "exported":
+        return False
+    has_v2_content = bool(
+        card.resonance_reason_zh
+        or card.five_dimension_judgment
+        or card.next_actions
+        or card.knowledge_deposit_value
+    )
+    return (
+        card.knowledge_export_status == "not_exported"
+        or not has_v2_content
+        or card.resonance_reason_zh is None
+        or card.five_dimension_judgment is None
+        or card.next_actions is None
+        or card.knowledge_deposit_value is None
+        or card.pattern_tags is None
+        or card.decision_notes is None
+        or card.reusable_principle is None
+    )
+
+
+def _thought_fields_have_generated_content(fields: ThoughtCardFields) -> bool:
+    return bool(
+        fields.resonance_reason_zh
+        or fields.five_dimension_judgment
+        or fields.next_actions
+        or fields.knowledge_deposit_value
+        or fields.product_implication_zh
+        or fields.technical_implication_zh
+        or fields.startup_implication_zh
+        or fields.pattern_tags
+        or fields.decision_notes
+        or fields.reusable_principle
+    )
+
+
+def build_generation_meta(
+    *,
+    result: ExtractionResult,
+    insight: InsightResult,
+    thought_fields: ThoughtCardFields,
+) -> dict[str, object]:
+    return {
+        "score": normalize_generation_step_meta(
+            result.score_generation_meta,
+            default_provider=settings.score_agent_provider,
+            default_reason="score generation source was not reported",
+        ),
+        "insight": normalize_generation_step_meta(
+            insight.generation_meta,
+            default_provider=settings.insight_agent_provider,
+            default_reason="insight generation source was not reported",
+        ),
+        "thought": normalize_generation_step_meta(
+            thought_fields.generation_meta,
+            default_provider=settings.thought_agent_provider,
+            default_reason="thought generation source was not reported",
+        ),
+    }
+
+
+def merge_generation_meta(existing: object, **updates: dict[str, object]) -> dict[str, object]:
+    merged = existing.copy() if isinstance(existing, dict) else {}
+    for key, value in updates.items():
+        merged[key] = normalize_generation_step_meta(
+            value,
+            default_provider=settings.thought_agent_provider if key == "thought" else "unknown",
+            default_reason=f"{key} generation source was not reported",
+        )
+    return merged
+
+
+def normalize_generation_step_meta(
+    value: object,
+    *,
+    default_provider: str,
+    default_reason: str,
+) -> dict[str, object]:
+    raw_meta = value if isinstance(value, dict) else {}
+    provider = str(raw_meta.get("provider") or default_provider or "unknown").lower().strip()
+    model = str(raw_meta.get("model") or "")
+    if not model and provider in {"ollama", "openai"}:
+        model = settings.ollama_model if provider == "ollama" else settings.openai_model
+
+    meta: dict[str, object] = {
+        "provider": provider,
+        "model": model,
+        "fallback_used": bool(raw_meta.get("fallback_used", False)),
+        "reason": str(raw_meta.get("reason") or default_reason),
+    }
+    requested_provider = raw_meta.get("requested_provider")
+    requested_model = raw_meta.get("requested_model")
+    if requested_provider:
+        meta["requested_provider"] = str(requested_provider)
+    if requested_model:
+        meta["requested_model"] = str(requested_model)
+    if settings.run_id:
+        meta["run_id"] = settings.run_id
+    return meta
 
 
 def screen_existing_raw_items(

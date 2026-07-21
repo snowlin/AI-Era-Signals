@@ -1,29 +1,68 @@
+import { revalidatePath } from "next/cache";
+
+import { DataSourceStatus } from "@/components/DataSourceStatus";
+import { ResonanceReviewPanel } from "@/components/ResonanceReviewPanel";
+import { ReviewActions } from "@/components/ReviewActions";
+import type { ReviewActionState } from "@/components/ReviewActions";
 import { ViewpointCard } from "@/components/ViewpointCard";
-import { getReviewQueue } from "@/lib/api";
+import { getReviewQueueWithMeta, reviewViewpointCard } from "@/lib/api";
+import type { ReviewStatus } from "@/lib/api";
+
+async function reviewAction(_previousState: ReviewActionState, formData: FormData): Promise<ReviewActionState> {
+  "use server";
+
+  const viewpointId = Number(formData.get("viewpoint_id"));
+  const reviewStatus = formData.get("review_status") as ReviewStatus;
+  try {
+    await reviewViewpointCard(viewpointId, reviewStatus);
+    revalidatePath("/review");
+    revalidatePath("/");
+    revalidatePath("/reports/daily");
+    return {
+      status: "success",
+      message: null,
+      viewpointId
+    };
+  } catch (error) {
+    return {
+      status: "error",
+      message: error instanceof Error ? error.message : "Review request failed.",
+      viewpointId
+    };
+  }
+}
 
 export default async function ReviewPage() {
-  const cards = await getReviewQueue();
+  const cardsResult = await getReviewQueueWithMeta();
+  const cards = cardsResult.data;
 
   return (
     <>
       <section className="page-heading">
         <div>
-          <p className="kicker">Human review</p>
-          <h1>Low-confidence cards wait here.</h1>
+          <p className="kicker">Resonance review</p>
+          <h1>共鸣筛选，而不是冷冰冰审批。</h1>
         </div>
         <p>
-          Uncertain attribution and low-confidence extraction should be checked before
-          reaching the main signal feed.
+          Check whether a signal is reliable, personally resonant, and useful enough
+          to enter your AI-ROS.
         </p>
       </section>
+      <DataSourceStatus
+        apiBaseUrl={cardsResult.apiBaseUrl}
+        backendStatus={cardsResult.backendStatus}
+        sourceMode={cardsResult.sourceMode}
+      />
       <section className="stack">
         {cards.map((card) => (
-          <div className="review-frame" key={card.id}>
-            <ViewpointCard card={card} />
-            <div className="review-actions">
-              <button disabled>Approve</button>
-              <button disabled>Reject</button>
-            </div>
+          <div className="review-signal-card" key={card.id}>
+            <section className="review-source-section" aria-label="Source signal">
+              <ViewpointCard card={card} variant="review" />
+            </section>
+            <section className="review-judgment-section" aria-label="AI-ROS judgment">
+              <ResonanceReviewPanel card={card} />
+            </section>
+            <ReviewActions action={reviewAction} sourceUrl={card.source_url} viewpointId={card.id} />
           </div>
         ))}
       </section>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PrimaryNav } from "@/components/PrimaryNav";
+import { AppStoreProvider } from "@/lib/store";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,13 +13,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <body suppressHydrationWarning>
-        <header className="shell-header">
-          <Link className="brand" href="/">
-            AI Era Signals
-          </Link>
-          <PrimaryNav />
-        </header>
-        <main>{children}</main>
+        <AppStoreProvider>
+          <header className="shell-header">
+            <Link className="brand" href="/">
+              AI Era Signals
+            </Link>
+            <PrimaryNav />
+          </header>
+          <main>{children}</main>
+        </AppStoreProvider>
       </body>
     </html>
   );

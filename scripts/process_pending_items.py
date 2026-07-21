@@ -36,6 +36,11 @@ def parse_args() -> argparse.Namespace:
         help="Backfill AI-ROS thought fields without regenerating career or growth implications.",
     )
     parser.add_argument(
+        "--backfill-missing-thought-fields",
+        action="store_true",
+        help="Only backfill existing cards that still have the pre-AI-ROS thought field defaults.",
+    )
+    parser.add_argument(
         "--screen-existing-raw-items",
         action="store_true",
         help="Run quality screening on existing raw items and reject low-value cards.",
@@ -59,6 +64,8 @@ def main() -> None:
             seed_database(db)
         if args.refresh_existing_cards:
             summary = refresh_existing_card_insights(db, limit=args.limit)
+        elif args.backfill_missing_thought_fields:
+            summary = refresh_existing_thought_card_fields(db, limit=args.limit, missing_only=True)
         elif args.refresh_thought_fields:
             summary = refresh_existing_thought_card_fields(db, limit=args.limit)
         elif args.screen_existing_raw_items:

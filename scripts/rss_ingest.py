@@ -343,7 +343,6 @@ def main() -> None:
             raise SystemExit(
                 "Provide at least one --url, --curated, --person-news, --free-sources, --manifest-only, or --all."
             )
-
         ingested_count = 0
         skipped_count = 0
         filtered_count = 0

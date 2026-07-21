@@ -10,6 +10,16 @@ export type Person = {
   tier: string;
 };
 
+export type GenerationStepMeta = {
+  provider: string;
+  model: string;
+  fallback_used: boolean;
+  reason: string;
+  requested_provider?: string;
+  requested_model?: string;
+  run_id?: string;
+};
+
 export type ViewpointCard = {
   id: number;
   raw_item_id: number;
@@ -23,10 +33,53 @@ export type ViewpointCard = {
   product_implication_zh: string;
   technical_implication_zh: string;
   startup_implication_zh: string;
+  resonance_reason_zh: string;
+  five_dimension_judgment: Record<
+    "career" | "learning" | "product" | "technical" | "startup",
+    {
+      score: number;
+      judgment_zh: string;
+      reason_zh: string;
+      evidence_anchor: string;
+    }
+  > | Record<string, never>;
+  next_actions: {
+    action_type:
+      | "verify_source"
+      | "track_person"
+      | "learning"
+      | "product_experiment"
+      | "technical_experiment"
+      | "startup_watch"
+      | "archive";
+    priority: "low" | "medium" | "high";
+    action_zh: string;
+  }[];
+  knowledge_deposit_value:
+    | {
+        value_level: "none" | "low" | "medium" | "high";
+        value_reason_zh: string;
+        reusable_principle_zh: string;
+        suggested_library:
+          | "none"
+          | "reading_inbox"
+          | "pattern_library"
+          | "decision_library"
+          | "product_library"
+          | "technical_library"
+          | "startup_library";
+        pattern_tags: string[];
+      }
+    | Record<string, never>;
   pattern_tags: string[];
   decision_notes: string;
   reusable_principle: string;
   knowledge_export_status: "not_exported" | "exported" | "needs_review";
+  generation_meta: {
+    score?: GenerationStepMeta;
+    insight?: GenerationStepMeta;
+    thought?: GenerationStepMeta;
+  };
   career_relevance_score: number;
   growth_relevance_score: number;
   confidence_score: number;

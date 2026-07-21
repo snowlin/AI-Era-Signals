@@ -8,7 +8,34 @@ FRONTEND_DIR="$SCRIPT_DIR/frontend"
 BACKEND_VENV="$BACKEND_DIR/.venv"
 BACKEND_PYTHON="$BACKEND_VENV/bin/python"
 BUNDLED_NODE="/Users/lingxr/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node"
+NODE_VERSION_FILE="$SCRIPT_DIR/.nvmrc"
+REQUIRED_NODE_VERSION="$(cat "$NODE_VERSION_FILE")"
 START_RELOAD="${START_RELOAD:-0}"
+START_CLEAN_FRONTEND_CACHE="${START_CLEAN_FRONTEND_CACHE:-1}"
+START_OLLAMA_DEBUG="${START_OLLAMA_DEBUG:-}"
+START_OLLAMA_STRICT="${START_OLLAMA_STRICT:-}"
+
+load_nvm() {
+    export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+    if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+        export NVM_DIR="$HOME/.nvm"
+    fi
+    if [ -s "$NVM_DIR/nvm.sh" ]; then
+        # GUI-launched shells do not always read .zshrc/.bashrc, so load nvm here.
+        # This keeps right-click runs aligned with the user's normal terminal Node.
+        # shellcheck source=/dev/null
+        . "$NVM_DIR/nvm.sh"
+        if command -v nvm >/dev/null 2>&1; then
+            nvm use --silent "$REQUIRED_NODE_VERSION" >/dev/null 2>&1 \
+                || nvm install --silent "$REQUIRED_NODE_VERSION" >/dev/null 2>&1
+            NVM_NODE="$(nvm which "$REQUIRED_NODE_VERSION" 2>/dev/null || true)"
+            if [ -n "$NVM_NODE" ] && [ -x "$NVM_NODE" ]; then
+                export PATH="$(dirname "$NVM_NODE"):$PATH"
+                hash -r 2>/dev/null || true
+            fi
+        fi
+    fi
+}
 
 find_command() {
     local command_name="$1"
@@ -46,6 +73,8 @@ find_npm() {
     return 1
 }
 
+load_nvm
+
 NODE_BIN="$(find_node || true)"
 NPM_BIN="$(find_npm || true)"
 
@@ -70,7 +99,15 @@ if [ -z "$NODE_BIN" ]; then
     echo "    Node.js was not found. Install Node.js or add it to PATH, then run this script again."
     exit 1
 fi
+NODE_VERSION="$("$NODE_BIN" -v 2>/dev/null || true)"
+if [ "$NODE_VERSION" != "$REQUIRED_NODE_VERSION" ]; then
+    echo "    Required Node.js: $REQUIRED_NODE_VERSION"
+    echo "    Current Node.js: ${NODE_VERSION:-not found}"
+    echo "    Install it with: source \"$HOME/.nvm/nvm.sh\" && nvm install $REQUIRED_NODE_VERSION"
+    exit 1
+fi
 echo "    Using Node.js: $NODE_BIN"
+echo "    Required Node.js: $REQUIRED_NODE_VERSION"
 
 cd "$FRONTEND_DIR"
 if [ ! -d "node_modules" ]; then
@@ -86,7 +123,30 @@ else
 fi
 cd "$SCRIPT_DIR"
 
+if [ "$START_CLEAN_FRONTEND_CACHE" = "1" ] && [ -d "$FRONTEND_DIR/.next" ]; then
+    echo "    Clearing frontend .next cache to avoid stale Next.js webpack chunks..."
+    rm -rf "$FRONTEND_DIR/.next"
+fi
+
 echo "--> Starting Backend (FastAPI) and Frontend (Next.js)..."
+
+if [ -n "$START_OLLAMA_DEBUG" ]; then
+    export BACKEND_OLLAMA_DEBUG="$START_OLLAMA_DEBUG"
+fi
+if [ -n "$START_OLLAMA_STRICT" ]; then
+    export BACKEND_OLLAMA_STRICT="$START_OLLAMA_STRICT"
+fi
+if [ "$START_OLLAMA_DEBUG" = "1" ]; then
+    export BACKEND_RUN_ID="${BACKEND_RUN_ID:-start-$(date +%Y%m%d-%H%M%S)}"
+    echo "    Ollama debug: enabled (run_id=$BACKEND_RUN_ID)"
+    if [ "$START_OLLAMA_STRICT" = "1" ]; then
+        echo "    Ollama strict: enabled (backend will fail instead of using fallback)"
+    else
+        echo "    Ollama strict: disabled (backend may use fallback on model errors)"
+    fi
+else
+    echo "    Ollama debug: controlled by backend .env or environment"
+fi
 
 cleanup() {
     echo ""

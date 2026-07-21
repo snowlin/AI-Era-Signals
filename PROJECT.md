@@ -42,13 +42,39 @@ This means the MVP should still start with career and growth signals, but the pr
 
 Rather than building a generic news aggregator, the goal is to create a vertical AI opinion tracker and career signal analysis product.
 
+### First-Stage Product Direction: Resonance Cards
+
+The first-stage product is primarily for personal use. It should help me turn reliable AI-era signals into a small number of high-value cards that create resonance and support judgment across career, learning, product, technical, and startup decisions.
+
+The product should not optimize for the largest possible feed. It should optimize for a daily set of 3 to 5 cards that I actually want to read, think about, save, and revisit.
+
+A strong first-stage card must answer:
+
+* Where did this signal come from, and is the evidence reliable?
+
+
+* What did the AI thinker, organization, or source actually say or imply?
+
+
+* Why does this signal matter to my current career, learning, product, technical, or startup judgment?
+
+
+* What judgment does it change or sharpen?
+
+
+* What concrete action, experiment, learning task, or follow-up should it trigger?
+
+
+* Is it worth saving as a reusable principle, product hypothesis, technical observation, career judgment, learning task, or startup insight?
+
+
 * **Core Objective:** Track global AI key figures' public opinions on AI development, careers, work, learning, productivity, and personal growth.
 
 
-* **Value Proposition:** Convert public opinions into structured career signals, learning signals, work signals, and risk warnings to help users make personal growth decisions.
+* **Value Proposition:** Convert public opinions into structured resonance cards, career signals, learning signals, work signals, product signals, technical signals, startup signals, and risk warnings to help the primary user make better personal growth and AI-ROS decisions.
 
 
-* **Target Audience:** Professionals, students, and developers looking to understand how AI impacts their specific careers and learning paths.
+* **Target Audience:** The first-stage user is myself. Later users may include professionals, students, and developers looking to understand how AI impacts their specific careers, learning paths, product judgment, technical judgment, and startup judgment.
 
 
 * **AI-ROS Value:** Convert trusted external knowledge into reusable personal R&D assets that improve AI product thinking, AI coding ability, architecture judgment, agent design, career decisions, and startup thinking.
@@ -114,6 +140,26 @@ Use technologies that balance ease of development for beginners with production 
 ## 4. Core Data Unit: The Viewpoint Card
 
 The system should process raw text into structured "Viewpoint Cards". This ensures every extracted opinion is verifiable and neatly categorized.
+
+In the first-stage product experience, a high-quality Viewpoint Card should evolve into a "Resonance Card": a verified, AI-interpreted, human-reviewable card that explains why a signal matters to me personally and how it can be used.
+
+### Resonance Card Layers
+
+A Resonance Card should separate facts, interpretation, resonance, judgment, and action:
+
+* **Source facts:** person, organization, source URL, source title, publish date, evidence excerpt, and source type.
+
+
+* **Viewpoint summary:** the English signal, Chinese interpretation, and quote type (`direct_quote`, `paraphrase`, `media_summary`, or `uncertain`).
+
+
+* **Resonance reason:** why this signal is worth my attention now.
+
+
+* **Five-dimension judgment:** career, learning, product, technical, and startup implications. These should only be generated when the source evidence supports them.
+
+
+* **Action and knowledge value:** the next action, experiment, learning task, follow-up, or reusable principle that the card can support.
 
 ### Key Fields for AI Extraction
 
@@ -289,3 +335,570 @@ For the product to serve the broader AI-ROS direction, each generated insight mu
   * What reusable pattern or principle can be extracted?
   * When should this idea be used, avoided, or revisited?
   * How does this item connect to other thinkers, projects, papers, products, or workflows?
+
+
+
+<!-- ai-development:start PROJECT.md -->
+# PROJECT
+
+用于记录产品规划、需求说明、系统边界和需求变化。
+
+本文件是 IPSI-G 的产品承载文档：先把想法变成产品，把产品变成系统，通过闸门后，才允许 AI 写代码。
+
+## Idea
+
+### 一句话想法
+
+待补充。
+
+### 价值判断
+
+待补充。
+
+## Product
+
+### 产品定位
+
+待补充。
+
+### 目标用户
+
+待补充。
+
+### 用户动作
+
+待补充。
+
+### 不做什么
+
+待补充。
+
+### MVP 边界
+
+待补充。
+
+### Never Fake 清单
+
+- 待补充。
+
+## System
+
+### 核心对象
+
+待补充。
+
+### 数据来源
+
+待补充。
+
+### AI / 规则 / 人工边界
+
+| 角色 | 负责什么 | 不负责什么 |
+| --- | --- | --- |
+| AI | 待补充 | 待补充 |
+| 规则 | 待补充 | 待补充 |
+| 人工 | 待补充 | 待补充 |
+
+### 状态流转
+
+待补充。
+
+### 失败处理
+
+待补充。
+
+### 数据流
+
+待补充。
+
+## Data
+
+### 是否涉及数据设计
+
+待补充。
+
+### 数据来源
+
+待补充。
+
+### 数据所有权
+
+待补充。
+
+### 核心字段和语义
+
+| 字段 | 类型 | 含义 | 是否必填 | 约束 |
+| --- | --- | --- | --- | --- |
+| 待补充 | 待补充 | 待补充 | 待补充 | 待补充 |
+
+### 状态流转规则
+
+待补充。
+
+### 数据质量规则
+
+| 维度 | 规则 | 验证方式 |
+| --- | --- | --- |
+| 准确性 | 待补充 | 待补充 |
+| 完整性 | 待补充 | 待补充 |
+| 一致性 | 待补充 | 待补充 |
+| 及时性 | 待补充 | 待补充 |
+| 唯一性 | 待补充 | 待补充 |
+| 有效性 | 待补充 | 待补充 |
+
+### 数据生命周期
+
+待补充。
+
+### 数据迁移和回滚
+
+待补充。
+
+### 异常数据处理
+
+待补充。
+
+### Data Never Fake 清单
+
+- 待补充。
+
+## UI/UX
+
+### 是否涉及用户界面
+
+待补充。
+
+### 目标用户
+
+待补充。
+
+### 核心用户动作
+
+待补充。
+
+### 信息层级
+
+待补充。
+
+### 交互流程
+
+待补充。
+
+### 页面状态
+
+| 状态 | 呈现方式 |
+| --- | --- |
+| 加载 | 待补充 |
+| 空状态 | 待补充 |
+| 错误 | 待补充 |
+| 成功 | 待补充 |
+| 禁用 | 待补充 |
+| 编辑 | 待补充 |
+| 确认 / 撤销 | 待补充 |
+
+### 参考设计系统
+
+待补充。
+
+### 中国用户适配
+
+待补充。
+
+### 颜色策略
+
+待补充。
+
+### 组件来源
+
+待补充。
+
+### UI Never Fake 清单
+
+- 待补充。
+
+## Security
+
+### 是否涉及安全边界
+
+待补充。
+
+### 信任边界
+
+待补充。
+
+### 认证 / 授权 / 角色
+
+待补充。
+
+### 敏感数据
+
+待补充。
+
+### 用户输入与输出处理
+
+待补充。
+
+### 外部 API / Webhook / 依赖
+
+待补充。
+
+### AI / Agent / RAG 安全边界
+
+待补充。
+
+### 审计与告警
+
+待补充。
+
+### 参考安全标准
+
+| 标准 | 是否适用 | 说明 |
+| --- | --- | --- |
+| OWASP Top 10:2025 | 待补充 | Web 应用安全风险 |
+| OWASP ASVS 5.0.0 | 待补充 | 应用安全验证 |
+| OWASP API Security Top 10 2023 | 待补充 | API 安全风险 |
+| OWASP Top 10 for LLM Applications 2025 | 待补充 | AI / LLM 应用安全风险 |
+| NIST SSDF SP 800-218 | 待补充 | 安全开发流程 |
+
+### 安全风险清单
+
+| 风险 | 影响 | 防护方式 | 验证方式 |
+| --- | --- | --- | --- |
+| 待补充 | 待补充 | 待补充 | 待补充 |
+
+### Security Never Fake 清单
+
+- 不伪造认证状态。
+- 不伪造授权结果。
+- 不伪造支付、审核、风控、加密、审计或安全扫描结果。
+- 不在代码、日志、测试快照或文档中暴露真实密钥和真实个人信息。
+
+## Performance
+
+### 是否涉及性能敏感路径
+
+待补充。
+
+### 受影响用户路径
+
+待补充。
+
+### 核心性能指标
+
+待补充。
+
+### 性能预算
+
+| 指标 | 预算 | 说明 |
+| --- | --- | --- |
+| LCP | <= 2.5s | Web 前端首屏加载 |
+| INP | <= 200ms | Web 前端交互响应 |
+| CLS | <= 0.1 | Web 前端视觉稳定性 |
+| 接口 P95 | 待补充 | 后端响应时间 |
+| 错误率 | 待补充 | 服务可靠性 |
+
+### 前端性能风险
+
+待补充。
+
+### 后端性能风险
+
+待补充。
+
+### AI / 模型调用性能风险
+
+待补充。
+
+### 可观测性
+
+待补充。
+
+### 性能验证方式
+
+待补充。
+
+## AI Evaluation
+
+### 是否涉及 AI 行为
+
+待补充。
+
+### AI 任务定义
+
+待补充。
+
+### 输入样例
+
+| 类型 | 样例 | 期望处理 |
+| --- | --- | --- |
+| 正常样例 1 | 待补充 | 待补充 |
+| 正常样例 2 | 待补充 | 待补充 |
+| 正常样例 3 | 待补充 | 待补充 |
+| 边界样例 | 待补充 | 待补充 |
+| 失败 / 恶意样例 | 待补充 | 待补充 |
+
+### 期望输出标准
+
+待补充。
+
+### 评价方式
+
+待补充。
+
+### 通过标准
+
+待补充。
+
+### 失败处理
+
+待补充。
+
+### 人工审核边界
+
+待补充。
+
+### Prompt / 模型 / 参数 / 数据集版本
+
+待补充。
+
+## Dependency
+
+### 是否涉及依赖变化
+
+待补充。
+
+### 依赖清单
+
+| 依赖 | 版本 | 用途 | 替代方案 | 维护状态 | 安全 / 许可证风险 |
+| --- | --- | --- | --- | --- | --- |
+| 待补充 | 待补充 | 待补充 | 待补充 | 待补充 | 待补充 |
+
+### 版本锁定策略
+
+待补充。
+
+### 体积 / 安装 / 冷启动影响
+
+待补充。
+
+### 移除成本
+
+待补充。
+
+## Cost
+
+### 是否涉及持续费用
+
+待补充。
+
+### 成本来源
+
+待补充。
+
+### 计费单位
+
+待补充。
+
+### 调用频率和预算
+
+| 资源 | 频率 | 单次成本 | 月度上限 | 控制方式 |
+| --- | --- | --- | --- | --- |
+| 待补充 | 待补充 | 待补充 | 待补充 | 待补充 |
+
+### 成本可见性
+
+待补充。
+
+### 价值判断
+
+待补充。
+
+## Compatibility
+
+### 目标环境
+
+待补充。
+
+### 最低版本
+
+| 类型 | 最低版本 | 说明 |
+| --- | --- | --- |
+| macOS | 待补充 | 待补充 |
+| Linux | 待补充 | 待补充 |
+| Windows / WSL | 待补充 | 待补充 |
+| Node.js | 待补充 | 待补充 |
+| Python | 待补充 | 待补充 |
+| 浏览器 | 待补充 | 待补充 |
+
+### 路径 / Shell / 权限差异
+
+待补充。
+
+### 编码 / 换行 / 时区差异
+
+待补充。
+
+### 不支持环境的提示
+
+待补充。
+
+## Implementation
+
+### 第一阶段 MVP 闭环
+
+待补充。
+
+### 修改范围
+
+待补充。
+
+### 验证方式
+
+待补充。
+
+### TDD 策略
+
+| 项目 | 内容 |
+| --- | --- |
+| 是否需要 TDD | 待补充 |
+| 失败测试描述 | 待补充 |
+| Red 验证命令 | 待补充 |
+| Green 验证命令 | 待补充 |
+| 跳过 TDD 的原因 | 待补充 |
+
+### 回滚方式
+
+待补充。
+
+### 完成标准
+
+待补充。
+
+## Documentation
+
+### 是否需要同步文档
+
+待补充。
+
+### 需要更新的文档
+
+| 文档 | 是否需要更新 | 原因 |
+| --- | --- | --- |
+| PROJECT.md | 待补充 | 待补充 |
+| docs/project-map.md | 待补充 | 待补充 |
+| docs/architecture.md | 待补充 | 待补充 |
+| docs/data-flow.md | 待补充 | 待补充 |
+| docs/decision-log.md | 待补充 | 待补充 |
+| docs/learning-notes.md | 待补充 | 待补充 |
+| README.md | 待补充 | 待补充 |
+
+### 文档事实来源
+
+待补充。
+
+## Verification
+
+### 验证命令
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| Lint | 待补充 | 待补充 |
+| Type Check | 待补充 | 待补充 |
+| Unit Test | 待补充 | 待补充 |
+| Integration / E2E Test | 待补充 | 待补充 |
+| Build | 待补充 | 待补充 |
+| Manual Verification | 待补充 | 待补充 |
+
+### 未执行检查
+
+待补充。
+
+### 剩余风险
+
+待补充。
+
+## Release / Rollback
+
+### 是否涉及发布
+
+待补充。
+
+### 发布范围
+
+待补充。
+
+### 环境差异
+
+待补充。
+
+### 发布步骤
+
+待补充。
+
+### 回滚方案
+
+待补充。
+
+### 不可逆变化
+
+待补充。
+
+### 发布后观察指标
+
+待补充。
+
+### 停止条件
+
+待补充。
+
+## IPSI-G Gate 状态
+
+| Gate | 是否通过 | 证据 |
+| --- | --- | --- |
+| Idea Gate | 未确认 | 待补充 |
+| Product Gate | 未确认 | 待补充 |
+| System Gate | 未确认 | 待补充 |
+| Implementation Gate | 未确认 | 待补充 |
+
+## Gate 激活清单
+
+| Gate | 状态 | 原因 |
+| --- | --- | --- |
+| IPSI-G | 激活 | 默认激活，用于防止产品和系统未定义时过早实现 |
+| UI/UX | 未确认 | 待补充 |
+| Data | 未确认 | 待补充 |
+| Security | 未确认 | 待补充 |
+| Performance | 未确认 | 待补充 |
+| AI Evaluation | 未确认 | 待补充 |
+| Dependency | 未确认 | 待补充 |
+| Cost | 未确认 | 待补充 |
+| Compatibility | 未确认 | 待补充 |
+| TDD | 未确认 | 待补充 |
+| Documentation | 未确认 | 待补充 |
+| Verification | 激活 | 默认激活，用于交付前验证 |
+| Release / Rollback | 未确认 | 待补充 |
+
+## 扩展 Gate 状态
+
+| Gate | 是否通过 | 证据 |
+| --- | --- | --- |
+| UI/UX Gate | 未确认 | 待补充 |
+| Data Gate | 未确认 | 待补充 |
+| Security Gate | 未确认 | 待补充 |
+| Performance Gate | 未确认 | 待补充 |
+| AI Evaluation Gate | 未确认 | 待补充 |
+| Dependency Gate | 未确认 | 待补充 |
+| Cost Gate | 未确认 | 待补充 |
+| Compatibility Gate | 未确认 | 待补充 |
+| TDD Gate | 未确认 | 待补充 |
+| Documentation Gate | 未确认 | 待补充 |
+| Verification Gate | 未确认 | 待补充 |
+| Release / Rollback Gate | 未确认 | 待补充 |
+
+## 需求变化记录
+
+| 日期 | 变化内容 | 原因 | 影响范围 |
+| --- | --- | --- | --- |
+| 待补充 | 待补充 | 待补充 | 待补充 |
+
+<!-- ai-development:end PROJECT.md -->

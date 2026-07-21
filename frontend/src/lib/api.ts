@@ -16,18 +16,232 @@ export type ViewpointFilters = {
   created_to?: string;
 };
 
-async function fetchJson<T>(path: string, fallback: T): Promise<T> {
+export type ReviewStatus = "approved" | "rejected";
+
+export type DataSourceMeta = {
+  sourceMode: "backend" | "fallback";
+  backendStatus: "ok" | "unreachable" | "error";
+  apiBaseUrl: string;
+};
+
+export type DataResult<T> = DataSourceMeta & {
+  data: T;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function normalizeString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function normalizeRecord(value: unknown): Record<string, never> | Record<string, unknown> {
+  return isRecord(value) ? value : {};
+}
+
+function normalizeStringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function normalizeScore(value: unknown): number {
+  const score = Number(value);
+  if (!Number.isFinite(score)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(score, 1));
+}
+
+function normalizeFiveDimensionJudgment(value: unknown): ViewpointCard["five_dimension_judgment"] {
+  const dimensions: Record<string, {
+    score: number;
+    judgment_zh: string;
+    reason_zh: string;
+    evidence_anchor: string;
+  }> = {};
+  for (const [key, dimension] of Object.entries(normalizeRecord(value))) {
+    if (!isRecord(dimension)) {
+      continue;
+    }
+    const judgment = normalizeString(dimension.judgment_zh).trim();
+    if (!judgment) {
+      continue;
+    }
+    dimensions[key] = {
+      score: normalizeScore(dimension.score),
+      judgment_zh: judgment,
+      reason_zh: normalizeString(dimension.reason_zh).trim(),
+      evidence_anchor: normalizeString(dimension.evidence_anchor).trim()
+    };
+  }
+  return dimensions as ViewpointCard["five_dimension_judgment"];
+}
+
+function normalizeNextActions(value: unknown): ViewpointCard["next_actions"] {
+  return Array.isArray(value)
+    ? value.flatMap((item) => {
+        if (!isRecord(item)) {
+          return [];
+        }
+        const actionZh = normalizeString(item.action_zh).trim();
+        if (!actionZh) {
+          return [];
+        }
+        return [
+          {
+            action_type: normalizeActionType(item.action_type),
+            priority: normalizeActionPriority(item.priority),
+            action_zh: actionZh
+          }
+        ];
+      })
+    : [];
+}
+
+function normalizeActionType(value: unknown): ViewpointCard["next_actions"][number]["action_type"] {
+  const actionTypes: ViewpointCard["next_actions"][number]["action_type"][] = [
+    "verify_source",
+    "track_person",
+    "learning",
+    "product_experiment",
+    "technical_experiment",
+    "startup_watch",
+    "archive"
+  ];
+  return actionTypes.includes(value as ViewpointCard["next_actions"][number]["action_type"])
+    ? (value as ViewpointCard["next_actions"][number]["action_type"])
+    : "verify_source";
+}
+
+function normalizeActionPriority(value: unknown): ViewpointCard["next_actions"][number]["priority"] {
+  const priorities: ViewpointCard["next_actions"][number]["priority"][] = ["low", "medium", "high"];
+  return priorities.includes(value as ViewpointCard["next_actions"][number]["priority"])
+    ? (value as ViewpointCard["next_actions"][number]["priority"])
+    : "medium";
+}
+
+function normalizeKnowledgeDepositValue(value: unknown): ViewpointCard["knowledge_deposit_value"] {
+  const record = normalizeRecord(value);
+  if (!("value_level" in record)) {
+    return {};
+  }
+  return record as ViewpointCard["knowledge_deposit_value"];
+}
+
+function normalizeKnowledgeExportStatus(value: unknown): ViewpointCard["knowledge_export_status"] {
+  return value === "not_exported" || value === "exported" || value === "needs_review" ? value : "needs_review";
+}
+
+function normalizeGenerationStepMeta(value: unknown): NonNullable<ViewpointCard["generation_meta"]["score"]> | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const provider = normalizeString(value.provider).trim();
+  if (!provider) {
+    return undefined;
+  }
+  const meta: NonNullable<ViewpointCard["generation_meta"]["score"]> = {
+    provider,
+    model: normalizeString(value.model).trim(),
+    fallback_used: Boolean(value.fallback_used),
+    reason: normalizeString(value.reason).trim()
+  };
+  const requestedProvider = normalizeString(value.requested_provider).trim();
+  const requestedModel = normalizeString(value.requested_model).trim();
+  const runId = normalizeString(value.run_id).trim();
+  if (requestedProvider) {
+    meta.requested_provider = requestedProvider;
+  }
+  if (requestedModel) {
+    meta.requested_model = requestedModel;
+  }
+  if (runId) {
+    meta.run_id = runId;
+  }
+  return meta;
+}
+
+function normalizeGenerationMeta(value: unknown): ViewpointCard["generation_meta"] {
+  const record = normalizeRecord(value);
+  return {
+    score: normalizeGenerationStepMeta(record.score),
+    insight: normalizeGenerationStepMeta(record.insight),
+    thought: normalizeGenerationStepMeta(record.thought)
+  };
+}
+
+function normalizeViewpointCard(card: ViewpointCard): ViewpointCard {
+  return {
+    ...card,
+    product_implication_zh: normalizeString(card.product_implication_zh),
+    technical_implication_zh: normalizeString(card.technical_implication_zh),
+    startup_implication_zh: normalizeString(card.startup_implication_zh),
+    resonance_reason_zh: normalizeString(card.resonance_reason_zh),
+    five_dimension_judgment: normalizeFiveDimensionJudgment(card.five_dimension_judgment),
+    next_actions: normalizeNextActions(card.next_actions),
+    knowledge_deposit_value: normalizeKnowledgeDepositValue(card.knowledge_deposit_value),
+    pattern_tags: normalizeStringList(card.pattern_tags),
+    decision_notes: normalizeString(card.decision_notes),
+    reusable_principle: normalizeString(card.reusable_principle),
+    knowledge_export_status: normalizeKnowledgeExportStatus(card.knowledge_export_status),
+    generation_meta: normalizeGenerationMeta(card.generation_meta)
+  };
+}
+
+function normalizeViewpointCards(cards: ViewpointCard[]): ViewpointCard[] {
+  return Array.isArray(cards) ? cards.map(normalizeViewpointCard) : [];
+}
+
+function backendMeta(): DataSourceMeta {
+  return {
+    sourceMode: "backend",
+    backendStatus: "ok",
+    apiBaseUrl: API_BASE_URL
+  };
+}
+
+function fallbackMeta(backendStatus: DataSourceMeta["backendStatus"]): DataSourceMeta {
+  return {
+    sourceMode: "fallback",
+    backendStatus,
+    apiBaseUrl: API_BASE_URL
+  };
+}
+
+export function mergeDataSourceMeta(...items: DataSourceMeta[]): DataSourceMeta {
+  const failedItem = items.find((item) => item.backendStatus !== "ok");
+  if (failedItem) {
+    return fallbackMeta(failedItem.backendStatus);
+  }
+  return backendMeta();
+}
+
+async function fetchJsonWithMeta<T>(path: string, fallback: T): Promise<DataResult<T>> {
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       cache: "no-store"
     });
     if (!response.ok) {
-      return fallback;
+      return {
+        data: fallback,
+        ...fallbackMeta("error")
+      };
     }
-    return (await response.json()) as T;
+    return {
+      data: (await response.json()) as T,
+      ...backendMeta()
+    };
   } catch {
-    return fallback;
+    return {
+      data: fallback,
+      ...fallbackMeta("unreachable")
+    };
   }
+}
+
+async function fetchJson<T>(path: string, fallback: T): Promise<T> {
+  const result = await fetchJsonWithMeta<T>(path, fallback);
+  return result.data;
 }
 
 function attachPeople(cards: ViewpointCard[], people: Person[]): ViewpointCard[] {
@@ -90,17 +304,58 @@ export async function getPeople(): Promise<Person[]> {
   return fetchJson<Person[]>("/people", fallbackPeople);
 }
 
+export async function getPeopleWithMeta(): Promise<DataResult<Person[]>> {
+  return fetchJsonWithMeta<Person[]>("/people", fallbackPeople);
+}
+
 export async function getViewpoints(filters?: ViewpointFilters): Promise<ViewpointCard[]> {
-  const people = await getPeople();
-  const fallback = attachPeople(fallbackViewpoints, people);
-  const cards = await fetchJson<ViewpointCard[]>(`/viewpoints${buildQueryString(filters)}`, fallback);
-  return filterFallbackCards(attachPeople(cards, people), filters);
+  const result = await getViewpointsWithMeta(filters);
+  return result.data;
+}
+
+export async function getViewpointsWithMeta(filters?: ViewpointFilters): Promise<DataResult<ViewpointCard[]>> {
+  const peopleResult = await getPeopleWithMeta();
+  const fallback = attachPeople(fallbackViewpoints, peopleResult.data);
+  const cardsResult = await fetchJsonWithMeta<ViewpointCard[]>(
+    `/viewpoints${buildQueryString(filters)}`,
+    fallback
+  );
+  return {
+    data: filterFallbackCards(attachPeople(normalizeViewpointCards(cardsResult.data), peopleResult.data), filters),
+    ...mergeDataSourceMeta(peopleResult, cardsResult)
+  };
 }
 
 export async function getReviewQueue(): Promise<ViewpointCard[]> {
-  const people = await getPeople();
-  const cards = await fetchJson<ViewpointCard[]>("/review-queue", fallbackReviewCards);
-  return attachPeople(cards, people);
+  const result = await getReviewQueueWithMeta();
+  return result.data;
+}
+
+export async function getReviewQueueWithMeta(): Promise<DataResult<ViewpointCard[]>> {
+  const peopleResult = await getPeopleWithMeta();
+  const cardsResult = await fetchJsonWithMeta<ViewpointCard[]>("/review-queue", fallbackReviewCards);
+  return {
+    data: attachPeople(normalizeViewpointCards(cardsResult.data), peopleResult.data),
+    ...mergeDataSourceMeta(peopleResult, cardsResult)
+  };
+}
+
+export async function reviewViewpointCard(viewpointId: number, reviewStatus: ReviewStatus): Promise<ViewpointCard> {
+  const response = await fetch(`${API_BASE_URL}/viewpoints/${viewpointId}/review`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ review_status: reviewStatus }),
+    cache: "no-store"
+  });
+
+  if (!response.ok) {
+    throw new Error(`Review request failed with status ${response.status}`);
+  }
+
+  const payload = (await response.json()) as { viewpoint_card: ViewpointCard };
+  return normalizeViewpointCard(payload.viewpoint_card);
 }
 
 function buildDailyReportHeadline(cards: ViewpointCard[]): string {
@@ -127,11 +382,20 @@ function getTodayDateRange(): Pick<ViewpointFilters, "created_from" | "created_t
 }
 
 export async function getDailyReport(): Promise<DailyReport> {
-  const cards = await getViewpoints(getTodayDateRange());
+  const report = await getDailyReportWithMeta();
+  return report.data;
+}
+
+export async function getDailyReportWithMeta(): Promise<DataResult<DailyReport>> {
+  const cardsResult = await getViewpointsWithMeta(getTodayDateRange());
+  const cards = cardsResult.data;
   return {
-    ...fallbackDailyReport,
-    headline: buildDailyReportHeadline(cards),
-    generated_at: new Date().toISOString(),
-    top_cards: cards.slice(0, 3)
+    data: {
+      ...fallbackDailyReport,
+      headline: buildDailyReportHeadline(cards),
+      generated_at: new Date().toISOString(),
+      top_cards: cards.slice(0, 3)
+    },
+    ...mergeDataSourceMeta(cardsResult)
   };
 }

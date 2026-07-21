@@ -1,0 +1,61 @@
+import time
+from contextlib import contextmanager
+from langfuse import Langfuse
+from app.config import settings
+
+_langfuse_client = None
+
+def get_langfuse() -> Langfuse | None:
+    global _langfuse_client
+    if not settings.langfuse_enabled:
+        return None
+    if _langfuse_client is None:
+        if not settings.langfuse_public_key or not settings.langfuse_secret_key:
+            return None
+        _langfuse_client = Langfuse(
+            public_key=settings.langfuse_public_key,
+            secret_key=settings.langfuse_secret_key,
+            host=settings.langfuse_host
+        )
+    return _langfuse_client
+
+class OllamaTraceContext:
+    def __init__(self):
+        self.output = None
+        self.metadata = {}
+
+@contextmanager
+def trace_ollama(agent_name: str, model: str, input_messages: list, options: dict):
+    lf = get_langfuse()
+    if not lf:
+        yield None
+        return
+
+    trace_meta = {}
+    if settings.run_id:
+        trace_meta["run_id"] = settings.run_id
+
+    with lf.start_as_current_observation(
+        name=f"{agent_name}-agent-call",
+        as_type="generation",
+        model=model,
+        model_parameters=options,
+        input=input_messages,
+        metadata=trace_meta
+    ) as generation:
+        ctx = OllamaTraceContext()
+        try:
+            yield ctx
+            generation.update(
+                output=ctx.output,
+                metadata=ctx.metadata
+            )
+        except Exception as e:
+            generation.update(
+                output=str(e),
+                level="ERROR",
+                status_message=type(e).__name__
+            )
+            raise
+        finally:
+            lf.flush()

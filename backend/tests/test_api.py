@@ -76,13 +76,17 @@ def test_manual_ingestion_viewpoint_listing_and_review() -> None:
     assert len(viewpoints) == 1
     assert any(v["source_url"] == "https://example.com/work" for v in viewpoints)
     assert "created_at" in viewpoints[0]
-    assert viewpoints[0]["product_implication_zh"].startswith("AI-ROS")
-    assert viewpoints[0]["technical_implication_zh"].startswith("AI-ROS")
-    assert viewpoints[0]["startup_implication_zh"].startswith("AI-ROS")
-    assert viewpoints[0]["pattern_tags"] == []
-    assert viewpoints[0]["decision_notes"].startswith("AI-ROS")
-    assert viewpoints[0]["reusable_principle"].startswith("AI-ROS")
-    assert viewpoints[0]["knowledge_export_status"] == "not_exported"
+    assert viewpoints[0]["product_implication_zh"].startswith("产品启发：")
+    assert viewpoints[0]["technical_implication_zh"].startswith("技术启发：")
+    assert viewpoints[0]["startup_implication_zh"].startswith("创业启发：")
+    assert viewpoints[0]["resonance_reason_zh"].startswith("这条信号与个人 AI-ROS 有共鸣")
+    assert "career" in viewpoints[0]["five_dimension_judgment"]
+    assert len(viewpoints[0]["next_actions"]) == 2
+    assert "suggested_library" in viewpoints[0]["knowledge_deposit_value"]
+    assert isinstance(viewpoints[0]["pattern_tags"], list)
+    assert viewpoints[0]["decision_notes"].startswith("进入长期知识库前")
+    assert viewpoints[0]["reusable_principle"].startswith("先把 AI 用在")
+    assert viewpoints[0]["knowledge_export_status"] == "needs_review"
 
     review_response = client.get("/review-queue")
     assert review_response.status_code == 200

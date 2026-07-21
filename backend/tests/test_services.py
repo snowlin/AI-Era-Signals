@@ -12,6 +12,8 @@ from app.services.ingestion import refresh_existing_thought_card_fields
 from app.services.ingestion import screen_existing_raw_items
 from app.services.insight_agent import InsightInput, InsightResult
 from app.services.review import list_pending_review_cards, review_viewpoint_card
+from app.services.thought_agent import ThoughtInput, ThoughtResult
+from app.services.thought_card_service import build_default_thought_card_fields
 
 
 def make_session() -> Session:
@@ -67,6 +69,31 @@ def test_relevant_manual_item_creates_viewpoint_card() -> None:
     assert card.evidence_excerpt.startswith("AI will change")
 
 
+def test_relevant_manual_item_records_generation_meta() -> None:
+    db = make_session()
+    person, source = seed_person_and_source(db)
+
+    _, card = ingest_manual_raw_item(
+        db,
+        ManualRawItemInput(
+            person_id=person.id,
+            source_id=source.id,
+            title="AI and career growth",
+            source_url="https://example.com/ai-career",
+            raw_text="AI will change how people work, learn, and plan career growth.",
+        ),
+    )
+
+    assert card is not None
+    assert set(card.generation_meta) == {"score", "insight", "thought"}
+    assert card.generation_meta["score"]["provider"] == "local"
+    assert card.generation_meta["insight"]["provider"] == "local"
+    assert card.generation_meta["thought"]["provider"] == "local"
+    assert card.generation_meta["score"]["fallback_used"] is False
+    assert card.generation_meta["insight"]["fallback_used"] is False
+    assert card.generation_meta["thought"]["fallback_used"] is False
+
+
 def test_relevant_manual_item_uses_insight_agent_for_implications() -> None:
     db = make_session()
     person, source = seed_person_and_source(db)
@@ -104,6 +131,41 @@ def test_relevant_manual_item_uses_insight_agent_for_implications() -> None:
     assert insight_agent.seen_input.person_name == "Sam Altman"
     assert insight_agent.seen_input.organization == "OpenAI"
     assert insight_agent.seen_input.title == "OpenAI CEO on AI work shifts"
+
+
+def test_thought_card_service_marks_default_fields_as_not_generated() -> None:
+    db = make_session()
+    person, source = seed_person_and_source(db)
+    raw_item = RawItem(
+        person_id=person.id,
+        source_id=source.id,
+        title="AI agent workflow lessons",
+        source_url="https://example.com/agent-workflow",
+        raw_text="AI agents are changing how teams review work and reuse patterns.",
+        status="processing",
+    )
+    result = ExtractionResult(
+        is_relevant=True,
+        quote_type="media_summary",
+        viewpoint="AI agents are changing team workflow reviews.",
+        summary_zh="来源内容提到 AI agent 对团队工作流的影响。",
+        career_implication_zh="职业影响。",
+        growth_implication_zh="成长影响。",
+        career_relevance_score=0.8,
+        growth_relevance_score=0.82,
+        confidence_score=0.84,
+        evidence_excerpt="AI agents are changing how teams review work and reuse patterns.",
+    )
+
+    fields = build_default_thought_card_fields(raw_item, result)
+
+    assert fields.product_implication_zh == ""
+    assert fields.technical_implication_zh == ""
+    assert fields.startup_implication_zh == ""
+    assert fields.pattern_tags == []
+    assert fields.decision_notes == ""
+    assert fields.reusable_principle == ""
+    assert fields.knowledge_export_status == "needs_review"
 
 
 def test_irrelevant_manual_item_is_marked_not_relevant() -> None:
@@ -306,7 +368,7 @@ def test_refresh_existing_card_insights_recomputes_fixed_scores() -> None:
     assert card.career_relevance_score > card.growth_relevance_score
 
 
-def test_refresh_existing_thought_card_fields_preserves_existing_insights() -> None:
+def test_refresh_existing_thought_card_fields_preserves_existing_insights_and_generates_thoughts() -> None:
     db = make_session()
     person, source = seed_person_and_source(db)
     raw_item = RawItem(
@@ -344,11 +406,147 @@ def test_refresh_existing_thought_card_fields_preserves_existing_insights() -> N
     assert summary.updated_cards == 1
     assert card.career_implication_zh == "保留原职业影响。"
     assert card.growth_implication_zh == "保留原成长影响。"
-    assert card.product_implication_zh.startswith("AI-ROS")
-    assert card.technical_implication_zh.startswith("AI-ROS")
-    assert card.startup_implication_zh.startswith("AI-ROS")
-    assert card.pattern_tags == []
+    assert "Sam Altman" in card.product_implication_zh
+    assert card.technical_implication_zh
+    assert card.startup_implication_zh
+    assert "tool_calling_pattern" in card.pattern_tags or "product_pattern" in card.pattern_tags
+    assert card.decision_notes
+    assert card.reusable_principle
+    assert card.knowledge_export_status == "needs_review"
+
+
+def test_refresh_existing_thought_card_fields_can_target_missing_ai_ros_v2_fields() -> None:
+    db = make_session()
+    person, source = seed_person_and_source(db)
+    raw_item = RawItem(
+        person_id=person.id,
+        source_id=source.id,
+        title="AI thinker signal for agent product work",
+        source_url="https://example.com/old-thought",
+        raw_text="Sam Altman said AI agents will change how people learn, work, and build products.",
+        status="processed",
+    )
+    complete_raw_item = RawItem(
+        person_id=person.id,
+        source_id=source.id,
+        title="Already processed AI-ROS card",
+        source_url="https://example.com/new-thought",
+        raw_text="Sam Altman said teams should build useful AI systems with reliable source evidence.",
+        status="processed",
+    )
+    db.add_all([raw_item, complete_raw_item])
+    db.flush()
+    old_card = ViewpointCard(
+        raw_item_id=raw_item.id,
+        person_id=person.id,
+        quote_type="media_summary",
+        viewpoint="AI agents will change how people learn, work, and build products.",
+        summary_zh="来源内容提到 AI Agent 会影响学习、工作和产品构建。",
+        career_implication_zh="保留旧职业影响。",
+        growth_implication_zh="保留旧成长影响。",
+        career_relevance_score=0.78,
+        growth_relevance_score=0.76,
+        confidence_score=0.8,
+        evidence_excerpt="Sam Altman said AI agents will change how people learn, work, and build products.",
+        source_url=raw_item.source_url,
+        review_status="approved",
+        human_reviewed=False,
+        knowledge_export_status="not_exported",
+    )
+    complete_card = ViewpointCard(
+        raw_item_id=complete_raw_item.id,
+        person_id=person.id,
+        quote_type="media_summary",
+        viewpoint="Teams should build useful AI systems with reliable source evidence.",
+        summary_zh="来源内容提到可靠证据。",
+        career_implication_zh="已有职业影响。",
+        growth_implication_zh="已有成长影响。",
+        resonance_reason_zh="已有共鸣原因，不应被旧数据回填覆盖。",
+        five_dimension_judgment={"career": {"score": 0.7, "judgment_zh": "已有判断", "reason_zh": "已有原因"}},
+        next_actions=[{"action_type": "archive", "priority": "low", "action_zh": "保留现有行动"}],
+        knowledge_deposit_value={"value_level": "medium"},
+        career_relevance_score=0.7,
+        growth_relevance_score=0.7,
+        confidence_score=0.75,
+        evidence_excerpt="Teams should build useful AI systems with reliable source evidence.",
+        source_url=complete_raw_item.source_url,
+        review_status="approved",
+        human_reviewed=False,
+        knowledge_export_status="needs_review",
+    )
+    db.add_all([old_card, complete_card])
+    db.commit()
+
+    summary = refresh_existing_thought_card_fields(db, limit=10, missing_only=True)
+
+    db.refresh(old_card)
+    db.refresh(complete_card)
+    assert summary.updated_cards == 1
+    assert old_card.resonance_reason_zh
+    assert set(old_card.five_dimension_judgment) == {"career", "learning", "product", "technical", "startup"}
+    assert old_card.next_actions
+    assert old_card.knowledge_deposit_value
+    assert complete_card.resonance_reason_zh == "已有共鸣原因，不应被旧数据回填覆盖。"
+    assert complete_card.next_actions == [{"action_type": "archive", "priority": "low", "action_zh": "保留现有行动"}]
+
+
+def test_missing_thought_backfill_does_not_overwrite_when_agent_generates_no_content() -> None:
+    db = make_session()
+    person, source = seed_person_and_source(db)
+    raw_item = RawItem(
+        person_id=person.id,
+        source_id=source.id,
+        title="AI signal that needs thought backfill",
+        source_url="https://example.com/unavailable-agent",
+        raw_text="Sam Altman said AI agents will change how teams work.",
+        status="processed",
+    )
+    db.add(raw_item)
+    db.flush()
+    card = ViewpointCard(
+        raw_item_id=raw_item.id,
+        person_id=person.id,
+        quote_type="media_summary",
+        viewpoint="AI agents will change how teams work.",
+        summary_zh="来源内容提到 AI Agent 会影响团队工作。",
+        career_implication_zh="旧职业影响。",
+        growth_implication_zh="旧成长影响。",
+        career_relevance_score=0.75,
+        growth_relevance_score=0.74,
+        confidence_score=0.78,
+        evidence_excerpt="Sam Altman said AI agents will change how teams work.",
+        source_url=raw_item.source_url,
+        review_status="approved",
+        human_reviewed=False,
+        knowledge_export_status="not_exported",
+    )
+    db.add(card)
+    db.commit()
+
+    class EmptyThoughtAgent:
+        def analyze(self, thought_input: ThoughtInput) -> ThoughtResult:
+            return ThoughtResult(
+                resonance_reason_zh="",
+                five_dimension_judgment={},
+                next_actions=[],
+                knowledge_deposit_value={},
+                product_implication_zh="",
+                technical_implication_zh="",
+                startup_implication_zh="",
+                pattern_tags=[],
+                decision_notes="",
+                reusable_principle="",
+                confidence_reason="agent unavailable",
+                needs_review=True,
+            )
+
+    summary = refresh_existing_thought_card_fields(db, thought_agent=EmptyThoughtAgent(), limit=10, missing_only=True)
+
+    db.refresh(card)
+    assert summary.updated_cards == 0
     assert card.knowledge_export_status == "not_exported"
+    assert card.five_dimension_judgment == {}
+    assert card.next_actions == []
 
 
 def test_screen_existing_raw_items_rejects_low_quality_cards() -> None:

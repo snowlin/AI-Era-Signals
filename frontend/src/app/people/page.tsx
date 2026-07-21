@@ -1,8 +1,10 @@
+import { DataSourceStatus } from "@/components/DataSourceStatus";
 import { PersonTable } from "@/components/PersonTable";
-import { getPeople } from "@/lib/api";
+import { getPeopleWithMeta } from "@/lib/api";
 
 export default async function PeoplePage() {
-  const people = await getPeople();
+  const peopleResult = await getPeopleWithMeta();
+  const people = peopleResult.data;
 
   return (
     <>
@@ -16,6 +18,11 @@ export default async function PeoplePage() {
           quickly. Each person keeps a verification URL and timestamp.
         </p>
       </section>
+      <DataSourceStatus
+        apiBaseUrl={peopleResult.apiBaseUrl}
+        backendStatus={peopleResult.backendStatus}
+        sourceMode={peopleResult.sourceMode}
+      />
       <PersonTable people={people} />
     </>
   );

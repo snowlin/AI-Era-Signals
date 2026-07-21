@@ -176,8 +176,8 @@ def test_ollama_insight_agent_falls_back_when_local_model_is_unavailable(monkeyp
         )
     )
 
-    assert insight.career_implication_zh == insight_agent_module.OLLAMA_UNAVAILABLE_CAREER
-    assert insight.growth_implication_zh == insight_agent_module.OLLAMA_UNAVAILABLE_GROWTH
+    assert insight.career_implication_zh == "本地回退职业启示。"
+    assert insight.growth_implication_zh == "本地回退成长启示。"
     assert insight.needs_review is True
     assert "Ollama 智能体不可用" in insight.confidence_reason
 

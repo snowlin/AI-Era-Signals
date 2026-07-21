@@ -17,8 +17,13 @@ def test_models_create_expected_tables() -> None:
         "product_implication_zh",
         "technical_implication_zh",
         "startup_implication_zh",
+        "resonance_reason_zh",
+        "five_dimension_judgment",
+        "next_actions",
+        "knowledge_deposit_value",
         "pattern_tags",
         "decision_notes",
         "reusable_principle",
         "knowledge_export_status",
+        "generation_meta",
     }.issubset(viewpoint_columns)

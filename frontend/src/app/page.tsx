@@ -1,6 +1,7 @@
+import { DataSourceStatus } from "@/components/DataSourceStatus";
 import { PersonTabs } from "@/components/PersonTabs";
 import { ViewpointCard } from "@/components/ViewpointCard";
-import { getPeople, getViewpoints } from "@/lib/api";
+import { getPeopleWithMeta, getViewpoints, getViewpointsWithMeta, mergeDataSourceMeta } from "@/lib/api";
 import type { ViewpointFilters } from "@/lib/api";
 
 type HomePageProps = {
@@ -38,7 +39,13 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     q: filters.q,
     quote_type: filters.quote_type
   };
-  const [people, allMatchingViewpoints] = await Promise.all([getPeople(), getViewpoints(listFilters)]);
+  const [peopleResult, allMatchingViewpointsResult] = await Promise.all([
+    getPeopleWithMeta(),
+    getViewpointsWithMeta(listFilters)
+  ]);
+  const people = peopleResult.data;
+  const allMatchingViewpoints = allMatchingViewpointsResult.data;
+  const dataSource = mergeDataSourceMeta(peopleResult, allMatchingViewpointsResult);
   const signalCounts = countSignalsByPerson(allMatchingViewpoints);
   const requestedPersonId = filters.person_id ? Number(filters.person_id) : undefined;
   const activePersonId =
@@ -59,6 +66,11 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           Every card keeps the quote type, source evidence, and AI estimate labels visible.
         </p>
       </section>
+      <DataSourceStatus
+        apiBaseUrl={dataSource.apiBaseUrl}
+        backendStatus={dataSource.backendStatus}
+        sourceMode={dataSource.sourceMode}
+      />
       <form className="filter-bar" action="/">
         <label>
           <span>Search</span>

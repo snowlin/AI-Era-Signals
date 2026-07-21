@@ -35,6 +35,14 @@ def ensure_sqlite_schema() -> None:
         "product_implication_zh": "ALTER TABLE viewpoint_cards ADD COLUMN product_implication_zh TEXT NOT NULL DEFAULT ''",
         "technical_implication_zh": "ALTER TABLE viewpoint_cards ADD COLUMN technical_implication_zh TEXT NOT NULL DEFAULT ''",
         "startup_implication_zh": "ALTER TABLE viewpoint_cards ADD COLUMN startup_implication_zh TEXT NOT NULL DEFAULT ''",
+        "resonance_reason_zh": "ALTER TABLE viewpoint_cards ADD COLUMN resonance_reason_zh TEXT NOT NULL DEFAULT ''",
+        "five_dimension_judgment": (
+            "ALTER TABLE viewpoint_cards ADD COLUMN five_dimension_judgment JSON NOT NULL DEFAULT '{}'"
+        ),
+        "next_actions": "ALTER TABLE viewpoint_cards ADD COLUMN next_actions JSON NOT NULL DEFAULT '[]'",
+        "knowledge_deposit_value": (
+            "ALTER TABLE viewpoint_cards ADD COLUMN knowledge_deposit_value JSON NOT NULL DEFAULT '{}'"
+        ),
         "pattern_tags": "ALTER TABLE viewpoint_cards ADD COLUMN pattern_tags JSON NOT NULL DEFAULT '[]'",
         "decision_notes": "ALTER TABLE viewpoint_cards ADD COLUMN decision_notes TEXT NOT NULL DEFAULT ''",
         "reusable_principle": "ALTER TABLE viewpoint_cards ADD COLUMN reusable_principle TEXT NOT NULL DEFAULT ''",
@@ -42,6 +50,7 @@ def ensure_sqlite_schema() -> None:
             "ALTER TABLE viewpoint_cards ADD COLUMN knowledge_export_status "
             "VARCHAR(40) NOT NULL DEFAULT 'not_exported'"
         ),
+        "generation_meta": "ALTER TABLE viewpoint_cards ADD COLUMN generation_meta JSON NOT NULL DEFAULT '{}'",
     }
     with engine.begin() as connection:
         for column_name, statement in migrations.items():

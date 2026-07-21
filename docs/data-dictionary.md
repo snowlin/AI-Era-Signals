@@ -57,13 +57,17 @@
 - `summary_zh`: Chinese summary of the core viewpoint.
 - `career_implication_zh`: Chinese explanation of career implications.
 - `growth_implication_zh`: Chinese explanation of growth or learning implications.
-- `product_implication_zh`: Chinese explanation of product strategy, positioning, user need, or product design implications.
-- `technical_implication_zh`: Chinese explanation of architecture, AI engineering, agent, workflow, RAG, MCP, or tool-calling implications.
-- `startup_implication_zh`: Chinese explanation of market, moat, pricing, distribution, or founder judgment implications.
-- `pattern_tags`: reusable AI-ROS pattern labels such as `agent_pattern`, `workflow_pattern`, `prompt_pattern`, or `product_pattern`.
-- `decision_notes`: notes about when to use, avoid, replace, or revisit the idea behind the card.
-- `reusable_principle`: short reusable principle for future product, coding, learning, or startup decisions.
-- `knowledge_export_status`: whether the card has been exported into a long-term knowledge base.
+- `resonance_reason_zh`: Chinese explanation of why this signal resonates with the personal AI-ROS direction. Empty means no trusted resonance reason was generated.
+- `five_dimension_judgment`: JSON object keyed by `career`, `learning`, `product`, `technical`, and `startup`. Each dimension contains `score`, `judgment_zh`, `reason_zh`, and `evidence_anchor`.
+- `next_actions`: JSON array of recommended next actions. Allowed `action_type` values include `verify_source`, `track_person`, `learning`, `product_experiment`, `technical_experiment`, `startup_watch`, and `archive`.
+- `knowledge_deposit_value`: JSON object describing whether the card should enter a long-term AI-ROS library. It contains `value_level`, `value_reason_zh`, `reusable_principle_zh`, `suggested_library`, and `pattern_tags`.
+- `product_implication_zh`: Compatibility field derived from the Thought Agent for product implications. The v2 UI should prefer `five_dimension_judgment.product`.
+- `technical_implication_zh`: Compatibility field derived from the Thought Agent for technical implications. The v2 UI should prefer `five_dimension_judgment.technical`.
+- `startup_implication_zh`: Compatibility field derived from the Thought Agent for startup implications. The v2 UI should prefer `five_dimension_judgment.startup`.
+- `pattern_tags`: reusable AI-ROS pattern labels from the Thought Agent. Allowed values are `agent_pattern`, `workflow_pattern`, `prompt_pattern`, `architecture_pattern`, `memory_pattern`, `tool_calling_pattern`, and `product_pattern`.
+- `decision_notes`: notes about when to use, avoid, replace, or revisit the idea behind the card. Empty means no trusted decision note was generated.
+- `reusable_principle`: short reusable principle for future product, coding, learning, or startup decisions. Empty means no trusted reusable principle was generated.
+- `knowledge_export_status`: whether the card has been exported into a long-term knowledge base. `needs_review` means the card still needs human review before export, even when Thought Agent fields exist.
 - `career_relevance_score`: AI estimate from 0 to 1.
 - `growth_relevance_score`: AI estimate from 0 to 1.
 - `confidence_score`: AI estimate of extraction confidence from 0 to 1.

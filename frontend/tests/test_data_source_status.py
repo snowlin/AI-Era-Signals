@@ -1,0 +1,95 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+API = ROOT / "src" / "lib" / "api.ts"
+STORE = ROOT / "src" / "lib" / "store.tsx"
+LAYOUT = ROOT / "src" / "app" / "layout.tsx"
+STATUS_COMPONENT = ROOT / "src" / "components" / "DataSourceStatus.tsx"
+HOME_PAGE = ROOT / "src" / "app" / "page.tsx"
+PEOPLE_PAGE = ROOT / "src" / "app" / "people" / "page.tsx"
+REVIEW_PAGE = ROOT / "src" / "app" / "review" / "page.tsx"
+DAILY_PAGE = ROOT / "src" / "app" / "reports" / "daily" / "page.tsx"
+CSS = ROOT / "src" / "app" / "globals.css"
+
+
+def test_api_exposes_data_source_metadata_contract():
+    source = API.read_text()
+    assert 'sourceMode: "backend" | "fallback"' in source
+    assert 'backendStatus: "ok" | "unreachable" | "error"' in source
+    assert "fetchJsonWithMeta" in source
+    assert "normalizeViewpointCard" in source
+    assert "normalizeViewpointCards" in source
+    assert 'sourceMode: "backend"' in source
+    assert 'sourceMode: "fallback"' in source
+    assert "getViewpointsWithMeta" in source
+    assert "getDailyReportWithMeta" in source
+
+
+def test_api_normalizes_legacy_viewpoint_card_fields():
+    source = API.read_text()
+    assert "function normalizeRecord(value: unknown): Record<string, never> | Record<string, unknown>" in source
+    assert "five_dimension_judgment: normalizeFiveDimensionJudgment(card.five_dimension_judgment)" in source
+    assert "next_actions: normalizeNextActions(card.next_actions)" in source
+    assert "knowledge_deposit_value: normalizeKnowledgeDepositValue(card.knowledge_deposit_value)" in source
+    assert "return normalizeViewpointCard(payload.viewpoint_card);" in source
+
+
+def test_lightweight_app_store_tracks_only_ui_metadata():
+    source = STORE.read_text()
+    assert '"use client";' in source
+    assert "export type AppState" in source
+    assert "dataSource: DataSourceMeta" in source
+    assert "reviewSubmittingIds: number[]" in source
+    assert "reviewError: string | null" in source
+    assert "globalNotice: string | null" in source
+    assert "useReducer(appStoreReducer" in source
+    assert "export function useAppStore()" in source
+    assert "export function useAppDispatch()" in source
+    assert "ViewpointCard[]" not in source
+    assert "Person[]" not in source
+    assert "DailyReport" not in source
+
+
+def test_layout_wraps_pages_with_app_store_provider():
+    source = LAYOUT.read_text()
+    assert 'import { AppStoreProvider } from "@/lib/store";' in source
+    assert "<AppStoreProvider>" in source
+    assert "</AppStoreProvider>" in source
+
+
+def test_data_source_status_bridges_page_meta_into_store():
+    source = STATUS_COMPONENT.read_text()
+    assert '"use client";' in source
+    assert 'import { useAppDispatch, useAppStore } from "@/lib/store";' in source
+    assert "useEffect(" in source
+    assert 'type: "dataSourceUpdated"' in source
+    assert "data-source-status" in source
+    assert "Backend" in source
+    assert "Source" in source
+
+
+def test_key_pages_render_data_source_status():
+    home_source = HOME_PAGE.read_text()
+    daily_source = DAILY_PAGE.read_text()
+    assert 'import { DataSourceStatus } from "@/components/DataSourceStatus";' in home_source
+    assert "<DataSourceStatus" in home_source
+    assert 'import { DataSourceStatus } from "@/components/DataSourceStatus";' in daily_source
+    assert "<DataSourceStatus" in daily_source
+
+
+def test_people_and_review_pages_render_data_source_status():
+    people_source = PEOPLE_PAGE.read_text()
+    review_source = REVIEW_PAGE.read_text()
+    assert 'import { DataSourceStatus } from "@/components/DataSourceStatus";' in people_source
+    assert "getPeopleWithMeta()" in people_source
+    assert "<DataSourceStatus" in people_source
+    assert 'import { DataSourceStatus } from "@/components/DataSourceStatus";' in review_source
+    assert "getReviewQueueWithMeta()" in review_source
+    assert "<DataSourceStatus" in review_source
+
+
+def test_data_source_status_has_visible_fallback_style():
+    source = CSS.read_text()
+    assert ".data-source-status" in source
+    assert ".source-fallback" in source
+    assert "--red" in source

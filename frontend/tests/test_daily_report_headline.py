@@ -25,4 +25,5 @@ def test_daily_report_uses_today_time_range_filter():
     assert "new Date(now.getFullYear(), now.getMonth(), now.getDate())" in source
     assert "created_from: startOfToday.toISOString()" in source
     assert "created_to: startOfTomorrow.toISOString()" in source
-    assert "const cards = await getViewpoints(getTodayDateRange());" in source
+    assert "const cardsResult = await getViewpointsWithMeta(getTodayDateRange());" in source
+    assert "const cards = cardsResult.data;" in source
