@@ -4,7 +4,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.models import Person, RawItem, ViewpointCard
@@ -48,7 +48,11 @@ def list_viewpoints(
     created_to: datetime | None = None,
     db: Session = Depends(get_db),
 ) -> list[ViewpointCard]:
-    statement = select(ViewpointCard).where(ViewpointCard.review_status == "approved")
+    statement = (
+        select(ViewpointCard)
+        .options(joinedload(ViewpointCard.person), joinedload(ViewpointCard.raw_item))
+        .where(ViewpointCard.review_status == "approved")
+    )
     if q:
         query = f"%{q.strip()}%"
         statement = statement.join(ViewpointCard.raw_item)

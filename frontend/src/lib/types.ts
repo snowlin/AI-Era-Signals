@@ -25,6 +25,8 @@ export type ViewpointCard = {
   raw_item_id: number;
   person_id: number;
   created_at: string;
+  source_title: string;
+  source_published_at: string | null;
   quote_type: "direct_quote" | "paraphrase" | "media_summary" | "uncertain";
   viewpoint: string;
   summary_zh: string;

@@ -28,6 +28,21 @@ function generationLabel(label: string, meta: ViewpointCardType["generation_meta
   return `${label}: ${meta.provider}${requested} · ${fallback}${model}${run}`;
 }
 
+function formatDisplayDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "Unknown time";
+  }
+  return new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(date);
+}
+
 export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps) {
   const dimensionLabels: Record<string, string> = {
     career: "职业",
@@ -59,17 +74,39 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
     generationLabel("Insight", card.generation_meta.insight),
     generationLabel("Thought", card.generation_meta.thought)
   ].filter((entry): entry is string => Boolean(entry));
+  const displayDate = card.source_published_at ?? card.created_at;
+  const displayDateLabel = card.source_published_at ? "来源时间" : "卡片生成";
+  const sourceTitle = card.source_title.trim() || card.viewpoint;
 
   return (
     <article className={`viewpoint-card ${variant === "review" ? "viewpoint-card-review" : ""}`}>
-      <div className="card-topline">
-        <span className={`quote-type quote-${card.quote_type}`}>{card.quote_type}</span>
-        <span>{card.review_status}</span>
-      </div>
-      <p className="person-line">
-        {card.person?.name ?? `Person #${card.person_id}`} ·{" "}
-        {card.person?.organization ?? "Unknown organization"}
-      </p>
+      <header className="card-header">
+        <div className="card-identity">
+          <div className="card-tags">
+            <span className={`quote-type quote-${card.quote_type}`}>{card.quote_type}</span>
+            <span className="status-pill">{card.review_status}</span>
+          </div>
+          <p className="person-line">
+            {card.person?.name ?? `Person #${card.person_id}`} ·{" "}
+            {card.person?.organization ?? "Unknown organization"}
+          </p>
+          <p className="source-title-line">{sourceTitle}</p>
+        </div>
+        <dl className="source-meta-list" aria-label="Source metadata">
+          <div>
+            <dt>{displayDateLabel}</dt>
+            <dd>
+              <time dateTime={displayDate}>{formatDisplayDate(displayDate)}</time>
+            </dd>
+          </div>
+          <div>
+            <dt>处理时间</dt>
+            <dd>
+              <time dateTime={card.created_at}>{formatDisplayDate(card.created_at)}</time>
+            </dd>
+          </div>
+        </dl>
+      </header>
       <div className="compact-score-row">
         <ScorePill
           label="Career"

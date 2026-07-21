@@ -33,6 +33,17 @@ def test_viewpoint_card_has_bilingual_signal_sections():
     assert 'className="evidence-block"' in source
 
 
+def test_viewpoint_card_shows_source_metadata_and_time():
+    source = VIEWPOINT_CARD.read_text()
+    assert "function formatDisplayDate" in source
+    assert "source_published_at" in source
+    assert "source_title" in source
+    assert "<time" in source
+    assert "来源时间" in source
+    assert "卡片生成" in source
+    assert 'className="source-meta-list"' in source
+
+
 def test_viewpoint_card_displays_ai_ros_thought_fields():
     source = VIEWPOINT_CARD.read_text()
     assert "AI-ROS thought layer" in source

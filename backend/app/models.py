@@ -98,3 +98,11 @@ class ViewpointCard(TimestampMixin, Base):
 
     raw_item: Mapped[RawItem] = relationship(back_populates="viewpoint_cards")
     person: Mapped[Person] = relationship(back_populates="viewpoint_cards")
+
+    @property
+    def source_title(self) -> str:
+        return self.raw_item.title if self.raw_item else ""
+
+    @property
+    def source_published_at(self) -> datetime | None:
+        return self.raw_item.published_at if self.raw_item else None

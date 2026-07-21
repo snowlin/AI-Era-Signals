@@ -317,15 +317,37 @@ main {
   padding: 0;
 }
 
-.card-topline,
 .implication-grid,
 .review-actions {
   display: flex;
   gap: 14px;
 }
 
-.card-topline {
-  justify-content: space-between;
+.card-header {
+  align-items: start;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, auto);
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+}
+
+.card-identity {
+  display: grid;
+  gap: 9px;
+}
+
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card-tags span {
+  border: 1px solid var(--line);
+  background: #f7f2e6;
+  padding: 5px 8px;
   color: var(--muted);
   font-size: 0.82rem;
   text-transform: uppercase;
@@ -336,13 +358,53 @@ main {
   font-weight: 800;
 }
 
+.status-pill {
+  font-weight: 800;
+}
+
 .quote-uncertain {
   color: var(--red);
 }
 
 .person-line {
   color: var(--muted);
-  margin: 12px 0;
+  margin: 0;
+}
+
+.source-title-line {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.source-meta-list {
+  background: #f7f2e6;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 11px 12px;
+}
+
+.source-meta-list div {
+  display: grid;
+  gap: 2px;
+}
+
+.source-meta-list dt {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.source-meta-list dd {
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 700;
+  margin: 0;
 }
 
 .viewpoint-card h2 {
@@ -913,6 +975,7 @@ button:disabled {
   .shell-header,
   .page-heading,
   .filter-bar,
+  .card-header,
   .entry-grid,
   .idea-result-grid,
   .compact-score-row,

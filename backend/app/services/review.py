@@ -1,5 +1,5 @@
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models import ViewpointCard
 
@@ -8,6 +8,7 @@ def list_pending_review_cards(db: Session) -> list[ViewpointCard]:
     return list(
         db.scalars(
             select(ViewpointCard)
+            .options(joinedload(ViewpointCard.person), joinedload(ViewpointCard.raw_item))
             .where(ViewpointCard.review_status == "pending")
             .order_by(ViewpointCard.created_at.desc())
         )

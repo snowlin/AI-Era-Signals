@@ -63,6 +63,7 @@ def test_manual_ingestion_viewpoint_listing_and_review() -> None:
             "title": "AI changes work",
             "source_url": "https://example.com/work",
             "raw_text": "AI will change how people work, learn, and plan career growth.",
+            "published_at": "2026-07-18T09:30:00Z",
         },
     )
     assert ingest_response.status_code == 200
@@ -76,6 +77,8 @@ def test_manual_ingestion_viewpoint_listing_and_review() -> None:
     assert len(viewpoints) == 1
     assert any(v["source_url"] == "https://example.com/work" for v in viewpoints)
     assert "created_at" in viewpoints[0]
+    assert viewpoints[0]["source_title"] == "AI changes work"
+    assert viewpoints[0]["source_published_at"].startswith("2026-07-18T09:30:00")
     assert viewpoints[0]["product_implication_zh"].startswith("产品启发：")
     assert viewpoints[0]["technical_implication_zh"].startswith("技术启发：")
     assert viewpoints[0]["startup_implication_zh"].startswith("创业启发：")

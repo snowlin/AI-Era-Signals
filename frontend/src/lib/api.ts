@@ -173,6 +173,8 @@ function normalizeGenerationMeta(value: unknown): ViewpointCard["generation_meta
 function normalizeViewpointCard(card: ViewpointCard): ViewpointCard {
   return {
     ...card,
+    source_title: normalizeString(card.source_title),
+    source_published_at: normalizeString(card.source_published_at) || null,
     product_implication_zh: normalizeString(card.product_implication_zh),
     technical_implication_zh: normalizeString(card.technical_implication_zh),
     startup_implication_zh: normalizeString(card.startup_implication_zh),

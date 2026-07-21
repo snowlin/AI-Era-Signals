@@ -37,6 +37,8 @@ class ViewpointCardResponse(BaseModel):
     raw_item_id: int
     person_id: int
     created_at: datetime
+    source_title: str
+    source_published_at: datetime | None
     quote_type: str
     viewpoint: str
     summary_zh: str
