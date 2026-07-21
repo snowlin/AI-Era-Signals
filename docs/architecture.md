@@ -14,6 +14,8 @@
 ## 模块如何通信？
 
 - 前端页面不直接访问数据库，只通过 `frontend/src/lib/api.ts` 调用后端。
+- 浏览器端的 `/ideas` 不直接跨域请求 FastAPI，而是请求 Next.js 同源 BFF 路由 `/api/ideas/review`。
+- Next.js BFF 路由只负责转发请求和统一错误边界，不调用 Ollama、不生成二次判断。
 - 后端 API 层只负责请求/响应和依赖注入。
 - 业务逻辑放在 `backend/app/services/*`。
 - 数据模型集中在 `backend/app/models.py`，响应结构集中在 `backend/app/schemas.py`。

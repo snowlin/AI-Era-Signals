@@ -60,7 +60,15 @@ SQLite: `people` + `viewpoint_cards`
 
 ↓
 
-`POST /ideas/review`
+浏览器同源请求 `POST /api/ideas/review`
+
+↓
+
+`frontend/src/app/api/ideas/review/route.ts`
+
+↓
+
+Next.js 服务端转发到 FastAPI `POST /ideas/review`
 
 ↓
 

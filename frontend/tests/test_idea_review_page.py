@@ -3,6 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 IDEAS_PAGE = ROOT / "src" / "app" / "ideas" / "page.tsx"
+IDEA_REVIEW_ROUTE = ROOT / "src" / "app" / "api" / "ideas" / "review" / "route.ts"
 API = ROOT / "src" / "lib" / "api.ts"
 TYPES = ROOT / "src" / "lib" / "types.ts"
 CSS = ROOT / "src" / "app" / "globals.css"
@@ -26,8 +27,19 @@ def test_ideas_page_exposes_idea_review_form_and_result_sections():
 def test_api_client_posts_to_idea_review_endpoint():
     source = API.read_text()
     assert "reviewIdea" in source
-    assert '"/ideas/review"' in source
+    assert '"/api/ideas/review"' in source
+    assert "postJson" not in source
     assert "IdeaReviewResponse" in source
+
+
+def test_next_route_proxies_idea_review_to_fastapi():
+    source = IDEA_REVIEW_ROUTE.read_text()
+    assert "export async function POST" in source
+    assert "request.json()" in source
+    assert "BACKEND_API_BASE_URL" in source
+    assert "/ideas/review" in source
+    assert 'cache: "no-store"' in source
+    assert "Response.json" in source
 
 
 def test_idea_review_types_are_declared():

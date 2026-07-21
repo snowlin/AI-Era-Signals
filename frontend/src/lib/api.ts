@@ -30,21 +30,6 @@ async function fetchJson<T>(path: string, fallback: T): Promise<T> {
   }
 }
 
-async function postJson<TResponse, TRequest>(path: string, payload: TRequest): Promise<TResponse> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify(payload),
-    cache: "no-store"
-  });
-  if (!response.ok) {
-    throw new Error(`Request failed with status ${response.status}`);
-  }
-  return (await response.json()) as TResponse;
-}
-
 function attachPeople(cards: ViewpointCard[], people: Person[]): ViewpointCard[] {
   return cards.map((card) => ({
     ...card,
@@ -152,5 +137,16 @@ export async function getDailyReport(): Promise<DailyReport> {
 }
 
 export async function reviewIdea(payload: IdeaReviewRequest): Promise<IdeaReviewResponse> {
-  return postJson<IdeaReviewResponse, IdeaReviewRequest>("/ideas/review", payload);
+  const response = await fetch("/api/ideas/review", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload),
+    cache: "no-store"
+  });
+  if (!response.ok) {
+    throw new Error(`Request failed with status ${response.status}`);
+  }
+  return (await response.json()) as IdeaReviewResponse;
 }

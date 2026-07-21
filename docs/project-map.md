@@ -35,6 +35,7 @@
 - `POST /raw-items/manual`：手动录入来源并抽取信号。
 - `POST /viewpoints/{viewpoint_id}/review`：人工审核写入。
 - `POST /ideas/review`：临时验证用户想法，不持久化结果。
+- `POST /api/ideas/review`：Next.js BFF 代理路由，浏览器调用它，再由服务端转发到 FastAPI。
 
 ## Store
 
@@ -44,7 +45,8 @@
 
 ## Utils / Services
 
-- `frontend/src/lib/api.ts`：前端 API client，包含 fallback 读取逻辑和 `reviewIdea()`。
+- `frontend/src/lib/api.ts`：前端 API client，包含 fallback 读取逻辑和 `reviewIdea()`；`reviewIdea()` 调用同源 `/api/ideas/review`。
+- `frontend/src/app/api/ideas/review/route.ts`：Next.js Route Handler，只做 BFF 转发，不执行模型判断。
 - `frontend/src/lib/types.ts`：前端共享类型。
 - `backend/app/services/ingestion.py`：录入和处理 raw item。
 - `backend/app/services/insight_agent.py`：职业/成长启示生成。
@@ -62,4 +64,4 @@
 ## 当前数据流
 
 - 读信息：用户进入 `/signals` -> 前端 `getPeople()` / `getViewpoints()` -> 后端 `/people` / `/viewpoints` -> SQLite -> UI。
-- 验证想法：用户进入 `/ideas` -> 输入想法 -> `reviewIdea()` -> `POST /ideas/review` -> `idea_review.review_idea()` -> 读取 approved `ViewpointCard` -> Ollama Thought Agent 生成判断 -> 返回临时结果 -> UI。
+- 验证想法：用户进入 `/ideas` -> 输入想法 -> `reviewIdea()` -> `POST /api/ideas/review` -> Next.js 转发到 FastAPI `POST /ideas/review` -> `idea_review.review_idea()` -> 读取 approved `ViewpointCard` -> Ollama Thought Agent 生成判断 -> 返回临时结果 -> UI。
