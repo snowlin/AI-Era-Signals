@@ -1,13 +1,13 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HOME_PAGE = ROOT / "src" / "app" / "page.tsx"
+SIGNALS_PAGE = ROOT / "src" / "app" / "signals" / "page.tsx"
 PERSON_TABS = ROOT / "src" / "components" / "PersonTabs.tsx"
 VIEWPOINT_CARD = ROOT / "src" / "components" / "ViewpointCard.tsx"
 
 
-def test_home_page_uses_person_tabs_instead_of_person_select():
-    source = HOME_PAGE.read_text()
+def test_signals_page_uses_person_tabs_instead_of_person_select():
+    source = SIGNALS_PAGE.read_text()
     assert 'import { PersonTabs } from "@/components/PersonTabs";' in source
     assert "<PersonTabs" in source
     assert 'name="person_id"' not in source

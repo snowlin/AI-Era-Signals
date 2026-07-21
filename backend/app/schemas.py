@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -88,3 +89,52 @@ class ReviewRequest(BaseModel):
 
 class ReviewResponse(BaseModel):
     viewpoint_card: ViewpointCardResponse
+
+
+PreliminaryJudgment = Literal[
+    "insufficient_evidence",
+    "partially_supported",
+    "partially_challenged",
+    "worth_tracking",
+    "not_relevant",
+]
+
+
+class IdeaReviewRequest(BaseModel):
+    idea: str = Field(min_length=1, max_length=2000)
+
+
+class IdeaReviewMatchedSignalResponse(BaseModel):
+    viewpoint_card_id: int
+    person_name: str
+    organization: str
+    viewpoint: str
+    summary_zh: str
+    evidence_excerpt: str
+    source_url: str
+    relevance_reason_zh: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class IdeaReviewDimensionResponse(BaseModel):
+    score: int
+    judgment_zh: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class IdeaReviewResponse(BaseModel):
+    idea: str
+    preliminary_judgment: PreliminaryJudgment
+    summary_en: str
+    summary_zh: str
+    resonance_reason_zh: str
+    five_dimension_judgment: dict[str, IdeaReviewDimensionResponse]
+    matched_signals: list[IdeaReviewMatchedSignalResponse]
+    evidence_gaps_zh: list[str]
+    next_actions_zh: list[str]
+    knowledge_deposit_value_zh: str
+    generation_meta: dict[str, object]
+
+    model_config = ConfigDict(from_attributes=True)

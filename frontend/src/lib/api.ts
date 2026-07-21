@@ -4,7 +4,7 @@ import {
   fallbackReviewCards,
   fallbackViewpoints
 } from "./fallback-data";
-import type { DailyReport, Person, ViewpointCard } from "./types";
+import type { DailyReport, IdeaReviewRequest, IdeaReviewResponse, Person, ViewpointCard } from "./types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -398,4 +398,19 @@ export async function getDailyReportWithMeta(): Promise<DataResult<DailyReport>>
     },
     ...mergeDataSourceMeta(cardsResult)
   };
+}
+
+export async function reviewIdea(payload: IdeaReviewRequest): Promise<IdeaReviewResponse> {
+  const response = await fetch("/api/ideas/review", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(payload),
+    cache: "no-store"
+  });
+  if (!response.ok) {
+    throw new Error(`Request failed with status ${response.status}`);
+  }
+  return (await response.json()) as IdeaReviewResponse;
 }

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const navItems = [
-  { href: "/", label: "Signals" },
+  { href: "/signals", label: "Signals" },
+  { href: "/ideas", label: "Ideas" },
   { href: "/people", label: "People" },
   { href: "/review", label: "Review" },
   { href: "/reports/daily", label: "Daily" }

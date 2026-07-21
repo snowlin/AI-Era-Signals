@@ -6,6 +6,7 @@ STORE = ROOT / "src" / "lib" / "store.tsx"
 LAYOUT = ROOT / "src" / "app" / "layout.tsx"
 STATUS_COMPONENT = ROOT / "src" / "components" / "DataSourceStatus.tsx"
 HOME_PAGE = ROOT / "src" / "app" / "page.tsx"
+SIGNALS_PAGE = ROOT / "src" / "app" / "signals" / "page.tsx"
 PEOPLE_PAGE = ROOT / "src" / "app" / "people" / "page.tsx"
 REVIEW_PAGE = ROOT / "src" / "app" / "review" / "page.tsx"
 DAILY_PAGE = ROOT / "src" / "app" / "reports" / "daily" / "page.tsx"
@@ -69,10 +70,10 @@ def test_data_source_status_bridges_page_meta_into_store():
 
 
 def test_key_pages_render_data_source_status():
-    home_source = HOME_PAGE.read_text()
+    signals_source = SIGNALS_PAGE.read_text()
     daily_source = DAILY_PAGE.read_text()
-    assert 'import { DataSourceStatus } from "@/components/DataSourceStatus";' in home_source
-    assert "<DataSourceStatus" in home_source
+    assert 'import { DataSourceStatus } from "@/components/DataSourceStatus";' in signals_source
+    assert "<DataSourceStatus" in signals_source
     assert 'import { DataSourceStatus } from "@/components/DataSourceStatus";' in daily_source
     assert "<DataSourceStatus" in daily_source
 

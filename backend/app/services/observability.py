@@ -1,13 +1,21 @@
 import time
 from contextlib import contextmanager
-from langfuse import Langfuse
+from typing import Any
+
 from app.config import settings
 
-_langfuse_client = None
+try:
+    from langfuse import Langfuse
+except ModuleNotFoundError:
+    Langfuse = None  # type: ignore[assignment]
 
-def get_langfuse() -> Langfuse | None:
+_langfuse_client: Any | None = None
+
+def get_langfuse() -> Any | None:
     global _langfuse_client
     if not settings.langfuse_enabled:
+        return None
+    if Langfuse is None:
         return None
     if _langfuse_client is None:
         if not settings.langfuse_public_key or not settings.langfuse_secret_key:
