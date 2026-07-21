@@ -324,11 +324,7 @@ main {
 }
 
 .card-header {
-  align-items: start;
   border-bottom: 1px solid var(--line);
-  display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr) minmax(230px, auto);
   margin-bottom: 16px;
   padding-bottom: 16px;
 }
@@ -379,13 +375,22 @@ main {
   margin: 0;
 }
 
+.source-title-row {
+  align-items: start;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, auto);
+}
+
 .source-meta-list {
   background: #fffaf0;
   border: 1px solid var(--line);
-  display: grid;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  justify-content: flex-end;
   margin: 0;
-  padding: 13px 14px;
+  padding: 9px 11px;
 }
 
 .source-meta-list div {
@@ -402,9 +407,10 @@ main {
 
 .source-meta-list dd {
   color: var(--ink);
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   font-weight: 700;
   margin: 0;
+  white-space: nowrap;
 }
 
 .recency-badge {
@@ -1001,6 +1007,7 @@ button:disabled {
   .page-heading,
   .filter-bar,
   .card-header,
+  .source-title-row,
   .entry-grid,
   .idea-result-grid,
   .compact-score-row,

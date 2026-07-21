@@ -113,26 +113,28 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
             {card.person?.name ?? `Person #${card.person_id}`} ·{" "}
             {card.person?.organization ?? "Unknown organization"}
           </p>
-          <p className="source-title-line">{sourceTitle}</p>
+          <div className="source-title-row">
+            <p className="source-title-line">{sourceTitle}</p>
+            <dl className="source-meta-list" aria-label="Source metadata">
+              <div>
+                <dt>新近性</dt>
+                <dd>
+                  <span className={`recency-badge recency-${publishedRecency.status}`}>{publishedRecency.label}</span>
+                </dd>
+              </div>
+              <div>
+                <dt>信息发布时间</dt>
+                <dd>
+                  {card.source_published_at ? (
+                    <time dateTime={card.source_published_at}>{formatDisplayDate(card.source_published_at)}</time>
+                  ) : (
+                    <span className="unknown-source-time">来源未提供发布时间</span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </div>
         </div>
-        <dl className="source-meta-list" aria-label="Source metadata">
-          <div>
-            <dt>新近性</dt>
-            <dd>
-              <span className={`recency-badge recency-${publishedRecency.status}`}>{publishedRecency.label}</span>
-            </dd>
-          </div>
-          <div>
-            <dt>信息发布时间</dt>
-            <dd>
-              {card.source_published_at ? (
-                <time dateTime={card.source_published_at}>{formatDisplayDate(card.source_published_at)}</time>
-              ) : (
-                <span className="unknown-source-time">来源未提供发布时间</span>
-              )}
-            </dd>
-          </div>
-        </dl>
       </header>
       <div className="compact-score-row">
         <ScorePill

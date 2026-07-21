@@ -44,6 +44,7 @@ def test_viewpoint_card_shows_source_metadata_and_time():
     assert "来源未提供发布时间" in source
     assert "无法判断是否最近" in source
     assert "近7天" in source
+    assert 'className="source-title-row"' in source
     assert 'className="source-meta-list"' in source
     assert "卡片生成" not in source
 
