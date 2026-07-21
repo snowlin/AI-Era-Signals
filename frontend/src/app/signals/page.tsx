@@ -58,12 +58,11 @@ export default async function SignalsPage({ searchParams }: SignalsPageProps) {
     <>
       <section className="page-heading">
         <div>
-          <p className="kicker">Opinion intelligence</p>
-          <h1>Career signals from public AI viewpoints.</h1>
+          <p className="kicker">Signals</p>
+          <h1>已审核的 AI 时代信号。</h1>
         </div>
         <p>
-          Track how AI leaders talk about work, learning, productivity, and growth.
-          Every card keeps the quote type, source evidence, and AI estimate labels visible.
+          快速阅读已通过审核的信号。需要更多上下文时再展开详情，避免把判断、证据和沉淀混在一起。
         </p>
       </section>
       <DataSourceStatus
@@ -92,7 +91,7 @@ export default async function SignalsPage({ searchParams }: SignalsPageProps) {
       <PersonTabs people={people} activePersonId={activePersonId} signalCounts={signalCounts} filters={filters} />
       <section className="stack">
         {viewpoints.length > 0 ? (
-          viewpoints.map((card) => <ViewpointCard key={card.id} card={card} />)
+          viewpoints.map((card) => <ViewpointCard key={card.id} card={card} variant="signalSummary" />)
         ) : (
           <p className="empty-state">No approved viewpoint cards match these filters.</p>
         )}

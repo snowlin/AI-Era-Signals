@@ -41,12 +41,11 @@ export default async function ReviewPage() {
     <>
       <section className="page-heading">
         <div>
-          <p className="kicker">Resonance review</p>
-          <h1>共鸣筛选，而不是冷冰冰审批。</h1>
+          <p className="kicker">Review Candidate Signals</p>
+          <h1>审核候选信号，决定是否进入 AI-ROS。</h1>
         </div>
         <p>
-          Check whether a signal is reliable, personally resonant, and useful enough
-          to enter your AI-ROS.
+          先核对来源事实，再看 AI-ROS 审核判断，最后留下人工备注并选择保存、待核对或跳过。
         </p>
       </section>
       <DataSourceStatus
@@ -58,7 +57,7 @@ export default async function ReviewPage() {
         {cards.map((card) => (
           <div className="review-signal-card" key={card.id}>
             <section className="review-source-section" aria-label="Source signal">
-              <ViewpointCard card={card} variant="review" />
+              <ViewpointCard card={card} variant="reviewCompact" />
             </section>
             <section className="review-judgment-section" aria-label="AI-ROS judgment">
               <ResonanceReviewPanel card={card} />

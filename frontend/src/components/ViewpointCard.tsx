@@ -3,7 +3,7 @@ import { ScorePill } from "./ScorePill";
 
 type ViewpointCardProps = {
   card: ViewpointCardType;
-  variant?: "default" | "review";
+  variant?: "default" | "reviewCompact" | "signalSummary" | "aiRos";
 };
 
 const placeholderThoughtPrefixes = ["AI-ROS 待深化", "AI-ROS 待判断", "AI-ROS 待提炼"];
@@ -75,8 +75,200 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
   const publishedDate = card.source_published_at ? formatPublishedDate(card.source_published_at) : "未提供";
   const reviewNote = card.review_note.trim();
 
+  function renderReviewCompactCard() {
+    return (
+      <article className="viewpoint-card viewpoint-card-review-compact">
+        <header className="card-header">
+          <div className="card-identity">
+            <div className="card-tags">
+              <span className={`quote-type quote-${card.quote_type}`}>{card.quote_type}</span>
+              <span className="status-pill">{card.review_status}</span>
+            </div>
+            <p className="person-line">
+              {card.person?.name ?? `Person #${card.person_id}`} ·{" "}
+              {card.person?.organization ?? "Unknown organization"}
+            </p>
+            <div className="source-title-row">
+              <p className="source-title-line">{sourceTitle}</p>
+              <p className="source-published-date">
+                发布时间:{" "}
+                {card.source_published_at ? (
+                  <time dateTime={card.source_published_at}>{publishedDate}</time>
+                ) : (
+                  <span className="unknown-source-time">{publishedDate}</span>
+                )}
+              </p>
+            </div>
+          </div>
+        </header>
+        <section className="review-compact-body">
+          <div className="evidence-block">
+            <span>证据摘录</span>
+            <blockquote>{card.evidence_excerpt}</blockquote>
+          </div>
+          <div>
+            <h3>中文一句话解读</h3>
+            <p className="zh-summary">{card.summary_zh}</p>
+          </div>
+        </section>
+        {reviewNote ? (
+          <section className="human-review-note" aria-label="Human review note">
+            <h3>审核备注</h3>
+            <p>{reviewNote}</p>
+          </section>
+        ) : null}
+        <a className="source-link" href={card.source_url} target="_blank" rel="noreferrer">
+          Verify original source
+        </a>
+      </article>
+    );
+  }
+
+  function renderSignalSummaryCard() {
+    return (
+      <article className="viewpoint-card signal-summary-card">
+        <header className="card-header">
+          <div className="card-identity">
+            <div className="card-tags">
+              <span className={`quote-type quote-${card.quote_type}`}>{card.quote_type}</span>
+              <span className="status-pill">{card.review_status}</span>
+            </div>
+            <p className="person-line">
+              {card.person?.name ?? `Person #${card.person_id}`} ·{" "}
+              {card.person?.organization ?? "Unknown organization"}
+            </p>
+            <div className="source-title-row">
+              <p className="source-title-line">{sourceTitle}</p>
+              <p className="source-published-date">
+                发布时间:{" "}
+                {card.source_published_at ? (
+                  <time dateTime={card.source_published_at}>{publishedDate}</time>
+                ) : (
+                  <span className="unknown-source-time">{publishedDate}</span>
+                )}
+              </p>
+            </div>
+          </div>
+        </header>
+        <p className="signal-summary-zh">{card.summary_zh}</p>
+        <div className="score-inline" aria-label="AI estimates">
+          <span>Career {Math.round(card.career_relevance_score * 100)}%</span>
+          <span>Growth {Math.round(card.growth_relevance_score * 100)}%</span>
+          <span>Confidence {Math.round(card.confidence_score * 100)}%</span>
+        </div>
+        <details className="signal-details">
+          <summary>展开详情</summary>
+          <div className="signal-detail-grid">
+            <section>
+              <h3>Evidence</h3>
+              <blockquote>{card.evidence_excerpt}</blockquote>
+            </section>
+            <section>
+              <h3>职业 / 成长影响</h3>
+              <p>{card.career_implication_zh}</p>
+              <p>{card.growth_implication_zh}</p>
+            </section>
+            {reviewNote ? (
+              <section>
+                <h3>审核备注</h3>
+                <p>{reviewNote}</p>
+              </section>
+            ) : null}
+          </div>
+        </details>
+        <div className="summary-actions">
+          <a className="source-link" href={card.source_url} target="_blank" rel="noreferrer">
+            查看来源
+          </a>
+          <a className="source-link" href="/ai-ros">
+            进入 AI-ROS
+          </a>
+        </div>
+      </article>
+    );
+  }
+
+  function renderAiRosKnowledgeCard() {
+    const principle =
+      ("reusable_principle_zh" in knowledgeDeposit && knowledgeDeposit.reusable_principle_zh) ||
+      meaningfulThoughtText(card.reusable_principle) ||
+      meaningfulThoughtText(card.decision_notes) ||
+      card.summary_zh;
+    const knowledgeReason =
+      ("value_reason_zh" in knowledgeDeposit && knowledgeDeposit.value_reason_zh) ||
+      meaningfulThoughtText(card.resonance_reason_zh) ||
+      "这条已审核信号还需要补充沉淀说明。";
+
+    return (
+      <article className="viewpoint-card ai-ros-knowledge-card">
+        <header className="card-header">
+          <div className="card-identity">
+            <div className="card-tags">
+              <span className="quote-type">AI-ROS 知识沉淀</span>
+              <span className="status-pill">{card.knowledge_export_status}</span>
+            </div>
+            <p className="person-line">
+              {card.person?.name ?? `Person #${card.person_id}`} ·{" "}
+              {card.person?.organization ?? "Unknown organization"}
+            </p>
+            <div className="source-title-row">
+              <p className="source-title-line">{sourceTitle}</p>
+              <p className="source-published-date">
+                来源发布时间:{" "}
+                {card.source_published_at ? (
+                  <time dateTime={card.source_published_at}>{publishedDate}</time>
+                ) : (
+                  <span className="unknown-source-time">{publishedDate}</span>
+                )}
+              </p>
+            </div>
+          </div>
+        </header>
+        <div className="ai-ros-knowledge-grid">
+          <section>
+            <h3>可复用原则</h3>
+            <p>{principle}</p>
+          </section>
+          <section>
+            <h3>共鸣原因</h3>
+            <p>{meaningfulThoughtText(card.resonance_reason_zh) || knowledgeReason}</p>
+          </section>
+          <section>
+            <h3>下一步行动</h3>
+            <p>{card.next_actions[0]?.action_zh ?? "把这条信号作为后续产品、技术或学习判断的参考。"}</p>
+          </section>
+          <section>
+            <h3>我的备注</h3>
+            <p>{reviewNote || "暂无人工备注。可以回到 Review 阶段补充为什么保存它。"}</p>
+          </section>
+        </div>
+        {card.pattern_tags.length > 0 ? <p className="pattern-line">Tags: {card.pattern_tags.join(" · ")}</p> : null}
+        <div className="summary-actions">
+          <a className="source-link" href={card.source_url} target="_blank" rel="noreferrer">
+            查看来源
+          </a>
+          <a className="source-link" href={`/signals?person_id=${card.person_id}`}>
+            查看原始信号
+          </a>
+        </div>
+      </article>
+    );
+  }
+
+  if (variant === "reviewCompact") {
+    return renderReviewCompactCard();
+  }
+
+  if (variant === "signalSummary") {
+    return renderSignalSummaryCard();
+  }
+
+  if (variant === "aiRos") {
+    return renderAiRosKnowledgeCard();
+  }
+
   return (
-    <article className={`viewpoint-card ${variant === "review" ? "viewpoint-card-review" : ""}`}>
+    <article className="viewpoint-card">
       <header className="card-header">
         <div className="card-identity">
           <div className="card-tags">

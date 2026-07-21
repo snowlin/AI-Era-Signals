@@ -15,16 +15,16 @@ def test_review_page_uses_resonance_review_panel() -> None:
     assert 'className="review-signal-card"' in source
     assert 'className="review-source-section"' in source
     assert 'className="review-judgment-section"' in source
-    assert "<ViewpointCard card={card} variant=\"review\" />" in source
+    assert "<ViewpointCard card={card} variant=\"reviewCompact\" />" in source
     assert "<ResonanceReviewPanel card={card} />" in source
-    assert "Resonance review" in source
-    assert "共鸣筛选" in source
+    assert "Review Candidate Signals" in source
 
 
 def test_resonance_review_panel_surfaces_personal_decision_context() -> None:
     source = PANEL.read_text()
 
     assert "type ResonanceReviewPanelProps" in source
+    assert "共鸣筛选" in source
     assert "共鸣原因" in source
     assert "五维判断" in source
     assert "下一步行动" in source
