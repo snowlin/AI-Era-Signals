@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import UTC, datetime
 import importlib.util
 
 from app.models import Person
@@ -43,17 +44,27 @@ def test_rss_matching_does_not_match_short_organization_substrings() -> None:
 
 def test_parse_feed_items_supports_rss_and_atom() -> None:
     rss_xml = b"""
-    <rss><channel><item><title>Sam Altman update</title><link>https://example.test/rss</link><description>RSS body</description></item></channel></rss>
+    <rss><channel><item><title>Sam Altman update</title><link>https://example.test/rss</link><description>RSS body</description><pubDate>Mon, 20 Jul 2026 08:37:00 GMT</pubDate></item></channel></rss>
     """
     atom_xml = b"""
-    <feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Satya Nadella update</title><link href="https://example.test/atom" /><summary>Atom body</summary></entry></feed>
+    <feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Satya Nadella update</title><link href="https://example.test/atom" /><summary>Atom body</summary><published>2026-07-19T12:15:00Z</published></entry></feed>
     """
 
     assert rss_ingest.parse_feed_items(rss_xml) == [
-        rss_ingest.FeedItem("Sam Altman update", "https://example.test/rss", "RSS body")
+        rss_ingest.FeedItem(
+            "Sam Altman update",
+            "https://example.test/rss",
+            "RSS body",
+            datetime(2026, 7, 20, 8, 37, tzinfo=UTC),
+        )
     ]
     assert rss_ingest.parse_feed_items(atom_xml) == [
-        rss_ingest.FeedItem("Satya Nadella update", "https://example.test/atom", "Atom body")
+        rss_ingest.FeedItem(
+            "Satya Nadella update",
+            "https://example.test/atom",
+            "Atom body",
+            datetime(2026, 7, 19, 12, 15, tzinfo=UTC),
+        )
     ]
 
 
@@ -339,6 +350,7 @@ def test_useful_feed_item_runs_ingestion(monkeypatch) -> None:
         title="Satya Nadella says AI changes how workers learn",
         link="https://www.cnbc.com/satya-ai-workers.html",
         description="Satya Nadella said AI tools change work, learning, and employee skills.",
+        published_at=datetime(2026, 7, 20, 8, 37, tzinfo=UTC),
     )
     calls = []
 
@@ -359,6 +371,7 @@ def test_useful_feed_item_runs_ingestion(monkeypatch) -> None:
     assert outcome == "ingested"
     assert len(calls) == 1
     assert calls[0][1].person_id == person.id
+    assert calls[0][1].published_at == datetime(2026, 7, 20, 8, 37, tzinfo=UTC)
 
 
 def test_low_quality_feed_item_is_filtered_before_ingestion(monkeypatch) -> None:

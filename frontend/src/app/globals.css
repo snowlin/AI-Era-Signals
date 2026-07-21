@@ -380,12 +380,12 @@ main {
 }
 
 .source-meta-list {
-  background: #f7f2e6;
+  background: #fffaf0;
   border: 1px solid var(--line);
   display: grid;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
-  padding: 11px 12px;
+  padding: 13px 14px;
 }
 
 .source-meta-list div {
@@ -402,9 +402,34 @@ main {
 
 .source-meta-list dd {
   color: var(--ink);
-  font-size: 0.88rem;
+  font-size: 0.92rem;
   font-weight: 700;
   margin: 0;
+}
+
+.recency-badge {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.recency-recent {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: var(--panel);
+}
+
+.recency-watch {
+  background: #f1e4c8;
+  color: var(--amber);
+}
+
+.recency-old,
+.recency-unknown,
+.unknown-source-time {
+  color: var(--red);
 }
 
 .viewpoint-card h2 {

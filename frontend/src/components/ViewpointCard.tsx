@@ -43,6 +43,30 @@ function formatDisplayDate(value: string): string {
   }).format(date);
 }
 
+function recencyLabel(value: string | null): { label: string; status: "recent" | "watch" | "old" | "unknown" } {
+  if (!value) {
+    return { label: "无法判断是否最近", status: "unknown" };
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return { label: "无法判断是否最近", status: "unknown" };
+  }
+  const ageInDays = Math.floor((Date.now() - date.getTime()) / 86_400_000);
+  if (ageInDays <= 1) {
+    return { label: "24小时内", status: "recent" };
+  }
+  if (ageInDays <= 7) {
+    return { label: "近7天", status: "recent" };
+  }
+  if (ageInDays <= 30) {
+    return { label: "近30天", status: "watch" };
+  }
+  if (ageInDays <= 90) {
+    return { label: "近90天", status: "watch" };
+  }
+  return { label: "较早信息", status: "old" };
+}
+
 export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps) {
   const dimensionLabels: Record<string, string> = {
     career: "职业",
@@ -74,8 +98,7 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
     generationLabel("Insight", card.generation_meta.insight),
     generationLabel("Thought", card.generation_meta.thought)
   ].filter((entry): entry is string => Boolean(entry));
-  const displayDate = card.source_published_at ?? card.created_at;
-  const displayDateLabel = card.source_published_at ? "来源时间" : "卡片生成";
+  const publishedRecency = recencyLabel(card.source_published_at);
   const sourceTitle = card.source_title.trim() || card.viewpoint;
 
   return (
@@ -94,15 +117,19 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
         </div>
         <dl className="source-meta-list" aria-label="Source metadata">
           <div>
-            <dt>{displayDateLabel}</dt>
+            <dt>新近性</dt>
             <dd>
-              <time dateTime={displayDate}>{formatDisplayDate(displayDate)}</time>
+              <span className={`recency-badge recency-${publishedRecency.status}`}>{publishedRecency.label}</span>
             </dd>
           </div>
           <div>
-            <dt>处理时间</dt>
+            <dt>信息发布时间</dt>
             <dd>
-              <time dateTime={card.created_at}>{formatDisplayDate(card.created_at)}</time>
+              {card.source_published_at ? (
+                <time dateTime={card.source_published_at}>{formatDisplayDate(card.source_published_at)}</time>
+              ) : (
+                <span className="unknown-source-time">来源未提供发布时间</span>
+              )}
             </dd>
           </div>
         </dl>

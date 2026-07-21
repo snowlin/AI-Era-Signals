@@ -1,6 +1,8 @@
 import argparse
 import csv
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 import json
 from pathlib import Path
 import sys
@@ -38,6 +40,7 @@ class FeedItem:
     title: str
     link: str
     description: str
+    published_at: datetime | None = None
 
 
 def parse_args() -> argparse.Namespace:
@@ -233,6 +236,12 @@ def parse_feed_items(xml_data: bytes) -> list[FeedItem]:
             title=(item.findtext("title") or "").strip(),
             link=(item.findtext("link") or "").strip(),
             description=(item.findtext("description") or "").strip(),
+            published_at=parse_feed_datetime(
+                item.findtext("pubDate")
+                or item.findtext("published")
+                or item.findtext("updated")
+                or item.findtext("dc:date", namespaces={"dc": "http://purl.org/dc/elements/1.1/"})
+            ),
         )
         for item in root.findall(".//item")
     ]
@@ -252,6 +261,10 @@ def parse_feed_items(xml_data: bytes) -> list[FeedItem]:
                     or entry.findtext("atom:content", default="", namespaces=namespace)
                     or ""
                 ).strip(),
+                published_at=parse_feed_datetime(
+                    entry.findtext("atom:published", default="", namespaces=namespace)
+                    or entry.findtext("atom:updated", default="", namespaces=namespace)
+                ),
             )
         )
     return atom_items
@@ -275,6 +288,22 @@ def parse_semantic_scholar_items(json_data: bytes) -> list[FeedItem]:
         items.append(FeedItem(title=title, link=link, description=description))
 
     return items
+
+
+def parse_feed_datetime(value: str | None) -> datetime | None:
+    cleaned = (value or "").strip()
+    if not cleaned:
+        return None
+    try:
+        parsed = parsedate_to_datetime(cleaned)
+    except (TypeError, ValueError):
+        try:
+            parsed = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def load_feed_items(feed_url: str, limit: int, timeout_seconds: float = 10.0) -> list[FeedItem]:
@@ -316,6 +345,7 @@ def process_feed_match(db, source: Source, person: Person, item: FeedItem) -> st
             title=item.title,
             source_url=item.link,
             raw_text=raw_text,
+            published_at=item.published_at,
         ),
     )
     if card is not None and quality.needs_review:
