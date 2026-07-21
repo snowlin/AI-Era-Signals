@@ -67,5 +67,8 @@ def test_resonance_review_panel_has_dedicated_styles() -> None:
     assert ".resonance-summary-strip" in source
     assert ".dimension-review-list" in source
     assert ".dimension-review-item" in source
+    assert ".dimension-review-heading" in source
+    assert "grid-template-columns: minmax(0, 1fr) auto" in source
+    assert "overflow-wrap: normal" in source
     assert ".resonance-risk-list" in source
     assert ".source-check-action" in source

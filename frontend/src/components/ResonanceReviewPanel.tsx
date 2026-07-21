@@ -55,7 +55,7 @@ export function ResonanceReviewPanel({ card }: ResonanceReviewPanelProps) {
             <ul className="dimension-review-list">
               {topDimensions.map(([key, dimension]) => (
                 <li className="dimension-review-item" key={key}>
-                  <div>
+                  <div className="dimension-review-heading">
                     <span>{dimensionLabels[key] ?? key}</span>
                     <strong>{Math.round(Number(dimension.score) * 100)}%</strong>
                   </div>

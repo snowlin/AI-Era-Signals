@@ -783,10 +783,17 @@ th {
   padding-top: 0;
 }
 
-.dimension-review-item div {
+.dimension-review-heading {
   align-items: center;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.dimension-review-heading span {
+  min-width: 2.5em;
+  overflow-wrap: normal;
+  white-space: nowrap;
 }
 
 .dimension-review-item p {
