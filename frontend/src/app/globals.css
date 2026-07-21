@@ -766,6 +766,42 @@ th {
   justify-content: space-between;
 }
 
+.dimension-review-list {
+  gap: 12px;
+}
+
+.dimension-review-item {
+  align-items: stretch;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+}
+
+.dimension-review-item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.dimension-review-item div {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.dimension-review-item p {
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+.dimension-review-item small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
 .resonance-risk-list {
   margin-top: 10px;
 }

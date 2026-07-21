@@ -52,11 +52,15 @@ export function ResonanceReviewPanel({ card }: ResonanceReviewPanelProps) {
         <section>
           <h4>五维判断</h4>
           {topDimensions.length > 0 ? (
-            <ul>
+            <ul className="dimension-review-list">
               {topDimensions.map(([key, dimension]) => (
-                <li key={key}>
-                  <span>{dimensionLabels[key] ?? key}</span>
-                  <strong>{Math.round(Number(dimension.score) * 100)}%</strong>
+                <li className="dimension-review-item" key={key}>
+                  <div>
+                    <span>{dimensionLabels[key] ?? key}</span>
+                    <strong>{Math.round(Number(dimension.score) * 100)}%</strong>
+                  </div>
+                  <p>{dimension.judgment_zh}</p>
+                  {dimension.reason_zh ? <small>{dimension.reason_zh}</small> : null}
                 </li>
               ))}
             </ul>

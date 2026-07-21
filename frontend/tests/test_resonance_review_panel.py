@@ -34,6 +34,10 @@ def test_resonance_review_panel_surfaces_personal_decision_context() -> None:
     assert "No resonance generated yet" in source
     assert "card.resonance_reason_zh" in source
     assert "card.five_dimension_judgment" in source
+    assert "dimension.judgment_zh" in source
+    assert "dimension.reason_zh" in source
+    assert 'className="dimension-review-list"' in source
+    assert 'className="dimension-review-item"' in source
     assert "card.next_actions" in source
     assert "card.knowledge_deposit_value" in source
     assert "card.confidence_score < 0.5" in source
@@ -61,5 +65,7 @@ def test_resonance_review_panel_has_dedicated_styles() -> None:
     assert ".review-judgment-section" in source
     assert ".resonance-review-panel" in source
     assert ".resonance-summary-strip" in source
+    assert ".dimension-review-list" in source
+    assert ".dimension-review-item" in source
     assert ".resonance-risk-list" in source
     assert ".source-check-action" in source
