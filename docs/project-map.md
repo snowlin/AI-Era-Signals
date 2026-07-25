@@ -65,6 +65,9 @@
 - `scripts/generate_daily_report.py`
   - 从 approved cards 生成本地 Markdown 日报。
 
+- `docs/git-branches.md`
+  - 记录项目所有 Git 分支清单、定位与 Git 分支管理防错规范。
+
 ## 2. 页面目录
 
 前端使用 Next.js App Router。
