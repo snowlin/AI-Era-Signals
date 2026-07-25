@@ -407,6 +407,7 @@ apply_extraction_result()
 -> 读取 CURATED_FEED_URLS
 -> 读取 docs/source-account-manifest.csv
 -> load_feed_items()
+-> fetch_rss_feed() 使用每次独立匿名 HTTP opener
 -> parse_feed_items()
 -> matches_person()
 -> assess_item_quality()
@@ -431,6 +432,7 @@ apply_extraction_result()
 说明：
 
 - RSS 只是来源入口，不等于可靠内容。
+- 每次抓取请求都创建新的匿名 HTTP opener 和 cookie jar，不复用 cookie、cache 或登录状态；这不是绕过权限，只是避免历史会话污染抓取结果。
 - `quality_filter.py` 是排查信息质量的关键层。
 - `source-account-manifest.csv` 用于补充人物相关来源，避免只覆盖少数官方 RSS。
 
@@ -604,6 +606,7 @@ seed_database()
 
 - 表示信息来源。
 - 支持后续扩展到 X、Reddit、YouTube、LinkedIn 等来源。
+- 通过 `source_type` 区分 `manual`、`rss`、`research_validation` 等来源类别；研究验证来源进入卡片时仍可被 UI 标识出来，避免和普通人物观点混淆。
 
 ### RawItem
 
@@ -638,6 +641,7 @@ RawItem
 
 - 是前端主要展示对象。
 - 保存英文信号、证据、中文解读、分数、审核状态、AI-ROS 思考层字段。
+- 保存 `signal_kind`，用于区分人物观点、研究验证、社区讨论、媒体分析、政策背景和官方发布；Signals / Review 页面可用该字段筛选。
 - 前端 API 层会把旧卡片缺失的 thought 字段规范化为空字符串、空对象或空数组，防止旧数据造成 UI 崩溃。
 
 ---
@@ -822,165 +826,14 @@ requested_model = 原计划使用的模型
 
 
 
+
+
+
+
 <!-- ai-development:start docs/data-flow.md -->
 # 数据流
 
 记录核心功能从用户操作到最终页面反馈的数据流。
 
-## 1. 读信息：Signals
-
-用户点击 `Read Signals` 或导航 `Signals`
-
-↓
-
-`frontend/src/app/signals/page.tsx`
-
-↓
-
-`getPeople()` + `getViewpoints(filters)`
-
-↓
-
-`frontend/src/lib/api.ts`
-
-↓
-
-`GET /people` + `GET /viewpoints`
-
-↓
-
-`backend/app/api/routes.py`
-
-↓
-
-SQLite: `people` + `viewpoint_cards`
-
-↓
-
-`PersonTabs` + `ViewpointCard`
-
-↓
-
-用户看到按人物聚合的已审核信号卡。
-
-## 2. 验证想法：Ideas
-
-用户点击 `Review Idea`
-
-↓
-
-`frontend/src/app/ideas/page.tsx`
-
-↓
-
-用户输入想法并点击 `Review idea`
-
-↓
-
-页面内状态：`idea` / `isSubmitting` / `error` / `result`
-
-↓
-
-`reviewIdea({ idea })`
-
-↓
-
-浏览器同源请求 `POST /api/ideas/review`
-
-↓
-
-`frontend/src/app/api/ideas/review/route.ts`
-
-↓
-
-Next.js 服务端转发到 FastAPI `POST /ideas/review`
-
-↓
-
-`backend/app/api/routes.py`
-
-↓
-
-`backend/app/services/idea_review.py`
-
-↓
-
-读取 `review_status == approved` 的 `ViewpointCard`
-
-↓
-
-本地规则先召回相关信号卡，形成 `matched_signals`
-
-↓
-
-如果 `matched_signals` 为空，直接返回 `insufficient_evidence`，不调用 Ollama。`generation_meta.provider` 为 `local_rules`，并带有 `skip_reason: no_matched_signals`
-
-↓
-
-如果 `matched_signals` 非空：
-
-↓
-
-`get_idea_thought_agent()`
-
-↓
-
-默认调用 Ollama `/api/chat` 生成 Thought Agent 结果；如果 Ollama 不可用，明确回退到 `local_rules`
-
-↓
-
-生成：
-
-- `preliminary_judgment`
-- `summary_en`
-- `summary_zh`
-- `resonance_reason_zh`
-- `five_dimension_judgment`
-- `matched_signals`
-- `evidence_gaps_zh`
-- `next_actions_zh`
-- `knowledge_deposit_value_zh`
-- `generation_meta`
-
-↓
-
-返回前端临时结果。
-
-注意：Phase 1 不保存想法评审结果，`generation_meta.persisted` 必须是 `false`。如果 `generation_meta.provider` 是 `local_rules` 且 `fallback_used` 为 `true`，表示系统尝试过 Ollama 但失败后回退。
-
-## 3. 人工审核
-
-用户进入 `Review`
-
-↓
-
-`frontend/src/app/review/page.tsx`
-
-↓
-
-`getReviewQueue()`
-
-↓
-
-`GET /review-queue`
-
-↓
-
-`review.py:list_pending_review_cards`
-
-↓
-
-用户点击审核动作
-
-↓
-
-`POST /viewpoints/{id}/review`
-
-↓
-
-更新 `ViewpointCard.review_status` 与 `human_reviewed`
-
-↓
-
-后续 `/signals` 只读取 approved 卡片。
+待 AI 阅读项目后补充。
 <!-- ai-development:end docs/data-flow.md -->

@@ -2,6 +2,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 API = ROOT / "src" / "lib" / "api.ts"
+DIMENSION_SCORING = ROOT / "src" / "lib" / "dimension-scoring.ts"
 STORE = ROOT / "src" / "lib" / "store.tsx"
 LAYOUT = ROOT / "src" / "app" / "layout.tsx"
 STATUS_COMPONENT = ROOT / "src" / "components" / "DataSourceStatus.tsx"
@@ -28,10 +29,24 @@ def test_api_exposes_data_source_metadata_contract():
 
 def test_api_normalizes_legacy_viewpoint_card_fields():
     source = API.read_text()
+    scoring_source = DIMENSION_SCORING.read_text()
     assert "function normalizeRecord(value: unknown): Record<string, never> | Record<string, unknown>" in source
+    assert 'import { normalizeDimensionScore } from "./dimension-scoring";' in source
+    assert "score: normalizeDimensionScore(dimension.score, judgment)" in source
+    assert "function scoreFromDimensionJudgment(judgment: string): number | null" in scoring_source
+    assert "export function normalizeDimensionScore(value: unknown, judgment: string): number" in scoring_source
+    assert "scoreFromDimensionJudgment(judgment)" in scoring_source
+    assert "score >= OVERCONFIDENT_SCORE_THRESHOLD" in scoring_source
+    assert "return 0.9;" in scoring_source
+    assert "return 0.78;" in scoring_source
+    assert "return 0.62;" in scoring_source
+    assert "return 0.35;" in scoring_source
     assert "five_dimension_judgment: normalizeFiveDimensionJudgment(card.five_dimension_judgment)" in source
     assert "next_actions: normalizeNextActions(card.next_actions)" in source
+    assert "essence_analysis: normalizeEssenceAnalysis(card.essence_analysis)" in source
     assert "knowledge_deposit_value: normalizeKnowledgeDepositValue(card.knowledge_deposit_value)" in source
+    assert "function normalizeSignalKind" in source
+    assert "signal_kind: normalizeSignalKind(card.signal_kind)" in source
     assert "return normalizeViewpointCard(payload.viewpoint_card);" in source
 
 

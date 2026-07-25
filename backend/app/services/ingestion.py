@@ -9,6 +9,7 @@ from app.models import RawItem, ViewpointCard
 from app.services.extraction import ExtractionResult, MockExtractionService, create_extraction_service
 from app.services.insight_agent import InsightAgent, InsightInput, InsightResult, get_insight_agent
 from app.services.quality_filter import assess_item_quality
+from app.services.signal_kind import signal_kind_for_source_type
 from app.services.thought_agent import ThoughtAgent, get_thought_agent
 from app.services.thought_card_service import ThoughtCardFields, build_thought_card_fields
 
@@ -42,6 +43,15 @@ def ingest_manual_raw_item(
     insight_agent: InsightAgent | None = None,
     thought_agent: ThoughtAgent | None = None,
 ) -> tuple[RawItem, ViewpointCard | None]:
+    existing_raw_item = find_existing_raw_item_by_source_url(db, item.source_url)
+    if existing_raw_item is not None:
+        existing_card = db.scalar(
+            select(ViewpointCard)
+            .where(ViewpointCard.raw_item_id == existing_raw_item.id)
+            .order_by(ViewpointCard.created_at.asc())
+        )
+        return existing_raw_item, existing_card
+
     raw_item = RawItem(
         source_id=item.source_id,
         person_id=item.person_id,
@@ -63,6 +73,18 @@ def ingest_manual_raw_item(
     if card is not None:
         db.refresh(card)
     return raw_item, card
+
+
+def find_existing_raw_item_by_source_url(db: Session, source_url: str) -> RawItem | None:
+    normalized_source_url = source_url.strip()
+    if not normalized_source_url:
+        return None
+
+    return db.scalar(
+        select(RawItem)
+        .where(RawItem.source_url == normalized_source_url)
+        .order_by(RawItem.created_at.asc())
+    )
 
 
 def apply_extraction_result(
@@ -113,6 +135,7 @@ def apply_extraction_result(
     card = ViewpointCard(
         raw_item_id=raw_item.id,
         person_id=raw_item.person_id,
+        signal_kind=signal_kind_for_source_type(raw_item.source.source_type if raw_item.source else ""),
         quote_type=result.quote_type,
         viewpoint=result.viewpoint,
         summary_zh=result.summary_zh,
@@ -124,6 +147,7 @@ def apply_extraction_result(
         resonance_reason_zh=thought_fields.resonance_reason_zh,
         five_dimension_judgment=thought_fields.five_dimension_judgment,
         next_actions=thought_fields.next_actions,
+        essence_analysis=thought_fields.essence_analysis,
         knowledge_deposit_value=thought_fields.knowledge_deposit_value,
         pattern_tags=thought_fields.pattern_tags,
         decision_notes=thought_fields.decision_notes,
@@ -271,9 +295,11 @@ def refresh_existing_card_insights(
         card.product_implication_zh = thought_fields.product_implication_zh
         card.technical_implication_zh = thought_fields.technical_implication_zh
         card.startup_implication_zh = thought_fields.startup_implication_zh
+        card.signal_kind = signal_kind_for_source_type(raw_item.source.source_type if raw_item.source else "")
         card.resonance_reason_zh = thought_fields.resonance_reason_zh
         card.five_dimension_judgment = thought_fields.five_dimension_judgment
         card.next_actions = thought_fields.next_actions
+        card.essence_analysis = thought_fields.essence_analysis
         card.knowledge_deposit_value = thought_fields.knowledge_deposit_value
         card.pattern_tags = thought_fields.pattern_tags
         card.decision_notes = thought_fields.decision_notes
@@ -346,9 +372,11 @@ def refresh_existing_thought_card_fields(
         card.product_implication_zh = thought_fields.product_implication_zh
         card.technical_implication_zh = thought_fields.technical_implication_zh
         card.startup_implication_zh = thought_fields.startup_implication_zh
+        card.signal_kind = signal_kind_for_source_type(card.raw_item.source.source_type if card.raw_item.source else "")
         card.resonance_reason_zh = thought_fields.resonance_reason_zh
         card.five_dimension_judgment = thought_fields.five_dimension_judgment
         card.next_actions = thought_fields.next_actions
+        card.essence_analysis = thought_fields.essence_analysis
         card.knowledge_deposit_value = thought_fields.knowledge_deposit_value
         card.pattern_tags = thought_fields.pattern_tags
         card.decision_notes = thought_fields.decision_notes
@@ -373,6 +401,74 @@ def refresh_existing_thought_card_fields(
     return summary
 
 
+def regenerate_viewpoint_card_ai_fields(
+    db: Session,
+    viewpoint_id: int,
+    insight_agent: InsightAgent | None = None,
+    thought_agent: ThoughtAgent | None = None,
+    extraction_service: MockExtractionService | None = None,
+) -> ViewpointCard:
+    card = db.scalar(select(ViewpointCard).where(ViewpointCard.id == viewpoint_id))
+    if card is None:
+        raise ValueError(f"ViewpointCard with id {viewpoint_id} not found.")
+
+    agent = insight_agent or get_insight_agent()
+    ai_ros_agent = thought_agent or get_thought_agent()
+    extractor = extraction_service or create_extraction_service()
+
+    raw_item = card.raw_item
+    result = extractor.extract(raw_item.raw_text)
+
+    insight = agent.analyze(
+        InsightInput(
+            person_name=card.person.name,
+            organization=card.person.organization,
+            role_title=card.person.role_title,
+            title=raw_item.title,
+            source_url=card.source_url,
+            viewpoint=card.viewpoint,
+            evidence_excerpt=card.evidence_excerpt,
+            raw_text=raw_item.raw_text,
+            quote_type=card.quote_type,
+        )
+    )
+    card.career_implication_zh = insight.career_implication_zh
+    card.growth_implication_zh = insight.growth_implication_zh
+
+    thought_fields = build_thought_card_fields(
+        raw_item,
+        result,
+        person_name=card.person.name,
+        organization=card.person.organization,
+        role_title=card.person.role_title,
+        career_implication_zh=insight.career_implication_zh,
+        growth_implication_zh=insight.growth_implication_zh,
+        thought_agent=ai_ros_agent,
+        force=True,
+    )
+    card.product_implication_zh = thought_fields.product_implication_zh
+    card.technical_implication_zh = thought_fields.technical_implication_zh
+    card.startup_implication_zh = thought_fields.startup_implication_zh
+    card.resonance_reason_zh = thought_fields.resonance_reason_zh
+    card.five_dimension_judgment = thought_fields.five_dimension_judgment
+    card.next_actions = thought_fields.next_actions
+    card.essence_analysis = thought_fields.essence_analysis
+    card.knowledge_deposit_value = thought_fields.knowledge_deposit_value
+    card.pattern_tags = thought_fields.pattern_tags
+    card.decision_notes = thought_fields.decision_notes
+    card.reusable_principle = thought_fields.reusable_principle
+    card.knowledge_export_status = thought_fields.knowledge_export_status
+    card.generation_meta = build_generation_meta(
+        result=result,
+        insight=insight,
+        thought_fields=thought_fields,
+    )
+
+    db.commit()
+    db.refresh(card)
+    return card
+
+
 def _needs_thought_field_backfill(card: ViewpointCard) -> bool:
     if card.knowledge_export_status == "exported":
         return False
@@ -380,6 +476,7 @@ def _needs_thought_field_backfill(card: ViewpointCard) -> bool:
         card.resonance_reason_zh
         or card.five_dimension_judgment
         or card.next_actions
+        or card.essence_analysis
         or card.knowledge_deposit_value
     )
     return (
@@ -388,6 +485,7 @@ def _needs_thought_field_backfill(card: ViewpointCard) -> bool:
         or card.resonance_reason_zh is None
         or card.five_dimension_judgment is None
         or card.next_actions is None
+        or card.essence_analysis is None
         or card.knowledge_deposit_value is None
         or card.pattern_tags is None
         or card.decision_notes is None
@@ -400,6 +498,7 @@ def _thought_fields_have_generated_content(fields: ThoughtCardFields) -> bool:
         fields.resonance_reason_zh
         or fields.five_dimension_judgment
         or fields.next_actions
+        or fields.essence_analysis
         or fields.knowledge_deposit_value
         or fields.product_implication_zh
         or fields.technical_implication_zh

@@ -192,6 +192,18 @@ class OllamaInsightAgent:
         self.fallback_agent = fallback_agent or LocalInsightAgent()
 
     def analyze(self, insight_input: InsightInput) -> InsightResult:
+        user_content = (
+            "请仔细分析以下输入的信号事实，严格按照 System Prompt 中的核心规则与输出格式生成 JSON：\n\n"
+            f"### 1. 来源基本信息\n"
+            f"- 人物与机构: {insight_input.person_name} ({insight_input.organization} {insight_input.role_title})\n"
+            f"- 标题: {insight_input.title}\n"
+            f"- 来源 URL: {insight_input.source_url}\n\n"
+            f"### 2. 观点与证据文本\n"
+            f"- 核心观点 (viewpoint): {insight_input.viewpoint}\n"
+            f"- 证据摘录 (evidence_excerpt): {insight_input.evidence_excerpt}\n"
+            f"- 原始文本 (raw_text): {insight_input.raw_text[:800]}\n\n"
+            "注意：若原文未提及职业或个人成长，请客观写明未提及，绝对禁止脑补虚构细节！"
+        )
         payload = {
             "model": self.model,
             "stream": False,
@@ -203,7 +215,7 @@ class OllamaInsightAgent:
                 },
                 {
                     "role": "user",
-                    "content": json.dumps(asdict(insight_input), ensure_ascii=False),
+                    "content": user_content,
                 },
             ],
             "options": {
@@ -219,52 +231,66 @@ class OllamaInsightAgent:
             num_predict=self.num_predict,
             timeout_seconds=self.timeout_seconds,
         )
-        try:
-            with trace_ollama("insight", self.model, payload["messages"], payload["options"]) as trace_ctx:
-                req = request.Request(
-                    url,
-                    data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
+        import time
+        from urllib.error import HTTPError
+
+        last_exception = None
+        for attempt in range(3):
+            try:
+                with trace_ollama("insight", self.model, payload["messages"], payload["options"]) as trace_ctx:
+                    req = request.Request(
+                        url,
+                        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with request.urlopen(req, timeout=self.timeout_seconds) as response:
+                        response_payload = json.loads(response.read().decode("utf-8"))
+                    content = _extract_ollama_content(response_payload)
+                    if trace_ctx:
+                        trace_ctx.output = content
+                        trace_ctx.metadata = {"response_chars": len(content)}
+                log_ollama_success("insight", response_chars=len(content))
+                parsed = _parse_json_object(content)
+                return InsightResult(
+                    career_implication_zh=_required_string(parsed, "career_implication_zh"),
+                    growth_implication_zh=_required_string(parsed, "growth_implication_zh"),
+                    confidence_reason=_required_string(parsed, "confidence_reason"),
+                    needs_review=bool(parsed["needs_review"]),
+                    generation_meta={
+                        "provider": "ollama",
+                        "model": self.model,
+                        "fallback_used": False,
+                        "reason": "ollama insight agent",
+                    },
                 )
-                with request.urlopen(req, timeout=self.timeout_seconds) as response:
-                    response_payload = json.loads(response.read().decode("utf-8"))
-                content = _extract_ollama_content(response_payload)
-                if trace_ctx:
-                    trace_ctx.output = content
-                    trace_ctx.metadata = {"response_chars": len(content)}
-            log_ollama_success("insight", response_chars=len(content))
-            parsed = _parse_json_object(content)
-            return InsightResult(
-                career_implication_zh=_required_string(parsed, "career_implication_zh"),
-                growth_implication_zh=_required_string(parsed, "growth_implication_zh"),
-                confidence_reason=_required_string(parsed, "confidence_reason"),
-                needs_review=bool(parsed["needs_review"]),
-                generation_meta={
-                    "provider": "ollama",
-                    "model": self.model,
-                    "fallback_used": False,
-                    "reason": "ollama insight agent",
-                },
-            )
-        except Exception as exc:
-            log_ollama_failure("insight", error=exc)
-            raise_if_ollama_strict("insight", exc)
-            fallback = self.fallback_agent.analyze(insight_input)
-            return InsightResult(
-                career_implication_zh=fallback.career_implication_zh,
-                growth_implication_zh=fallback.growth_implication_zh,
-                confidence_reason=f"Ollama 智能体不可用，已使用本地规则回退。原因：{exc}. {fallback.confidence_reason}",
-                needs_review=True,
-                generation_meta={
-                    "provider": "local",
-                    "model": "",
-                    "fallback_used": True,
-                    "requested_provider": "ollama",
-                    "requested_model": self.model,
-                    "reason": str(exc),
-                },
-            )
+            except HTTPError as err:
+                last_exception = err
+                if err.code == 429 and attempt < 2:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                break
+            except Exception as exc:
+                last_exception = exc
+                break
+
+        log_ollama_failure("insight", error=last_exception or Exception("Ollama insight agent failed"))
+        raise_if_ollama_strict("insight", last_exception or Exception("Ollama insight agent failed"))
+        fallback = self.fallback_agent.analyze(insight_input)
+        return InsightResult(
+            career_implication_zh=fallback.career_implication_zh,
+            growth_implication_zh=fallback.growth_implication_zh,
+            confidence_reason=f"Ollama 智能体不可用，已使用本地规则回退。原因：{last_exception}. {fallback.confidence_reason}",
+            needs_review=True,
+            generation_meta={
+                "provider": "local",
+                "model": "",
+                "fallback_used": True,
+                "requested_provider": "ollama",
+                "requested_model": self.model,
+                "reason": str(last_exception),
+            },
+        )
 
 
 def get_insight_agent() -> InsightAgent:

@@ -1,4 +1,6 @@
 import type { ViewpointCard as ViewpointCardType } from "@/lib/types";
+import { formatDimensionScore } from "@/lib/dimension-scoring";
+import { signalKindLabel as labelSignalKind } from "@/lib/signal-kind";
 import { ScorePill } from "./ScorePill";
 
 type ViewpointCardProps = {
@@ -40,6 +42,52 @@ function formatPublishedDate(value: string): string {
   }).format(date);
 }
 
+function sourceDomainFromUrl(value: string): string {
+  try {
+    return new URL(value).hostname.replace(/^www\./, "");
+  } catch {
+    return "unknown source";
+  }
+}
+
+function quoteTypeLabel(value: ViewpointCardType["quote_type"]): string {
+  const labels: Record<ViewpointCardType["quote_type"], string> = {
+    direct_quote: "直接引用",
+    paraphrase: "转述观点",
+    media_summary: "媒体摘要",
+    uncertain: "归因待核对"
+  };
+  return labels[value];
+}
+
+function reviewStatusLabel(value: ViewpointCardType["review_status"]): string {
+  const labels: Record<ViewpointCardType["review_status"], string> = {
+    pending: "待审核",
+    approved: "已通过",
+    rejected: "已拒绝"
+  };
+  return labels[value];
+}
+
+function sourceTypeLabel(value: ViewpointCardType["source_type"]): string {
+  const labels: Record<ViewpointCardType["source_type"], string> = {
+    manual: "人工录入",
+    rss: "RSS/公开来源",
+    research_validation: "研究验证",
+    community_discussion: "社区讨论",
+    media_analysis: "媒体分析",
+    policy_media: "政策媒体",
+    official_statement: "官方发布",
+    social_post: "社交平台",
+    unknown: "未分类"
+  };
+  return labels[value];
+}
+
+function signalKindLabel(value: ViewpointCardType["signal_kind"]): string {
+  return labelSignalKind(value);
+}
+
 export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps) {
   const dimensionLabels: Record<string, string> = {
     career: "职业",
@@ -53,10 +101,14 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
   );
   const knowledgeDeposit = card.knowledge_deposit_value;
   const hasKnowledgeDepositValue = "value_level" in knowledgeDeposit && knowledgeDeposit.value_level !== "none";
+  const essenceAnalysis = card.essence_analysis;
+  const hasEssenceAnalysis =
+    "timeless_conclusion_zh" in essenceAnalysis && Boolean(essenceAnalysis.timeless_conclusion_zh.trim());
   const hasAiRosV2Layer =
     Boolean(meaningfulThoughtText(card.resonance_reason_zh)) ||
     dimensionEntries.length > 0 ||
     card.next_actions.length > 0 ||
+    hasEssenceAnalysis ||
     hasKnowledgeDepositValue;
   const meaningfulThoughtSections = [
     { title: "产品启发", value: meaningfulThoughtText(card.product_implication_zh) },
@@ -72,25 +124,35 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
     generationLabel("Thought", card.generation_meta.thought)
   ].filter((entry): entry is string => Boolean(entry));
   const sourceTitle = card.source_title.trim() || card.viewpoint;
+  const sourceDomain = sourceDomainFromUrl(card.source_url);
+  const personLabel = `${card.person?.name ?? `Person #${card.person_id}`} · ${
+    card.person?.organization ?? "Unknown organization"
+  }`;
+  const quoteLabel = quoteTypeLabel(card.quote_type);
+  const statusLabel = reviewStatusLabel(card.review_status);
+  const sourceType = sourceTypeLabel(card.source_type);
+  const signalKind = signalKindLabel(card.signal_kind);
   const publishedDate = card.source_published_at ? formatPublishedDate(card.source_published_at) : "未提供";
   const reviewNote = card.review_note.trim();
 
   function renderReviewCompactCard() {
     return (
-      <article className="viewpoint-card viewpoint-card-review-compact">
-        <header className="card-header">
-          <div className="card-identity">
-            <div className="card-tags">
-              <span className={`quote-type quote-${card.quote_type}`}>{card.quote_type}</span>
-              <span className="status-pill">{card.review_status}</span>
+      <article className="viewpoint-card viewpoint-card-review-compact" suppressHydrationWarning>
+        <header className="card-header" suppressHydrationWarning>
+          <div className="card-identity" suppressHydrationWarning>
+            <div className="card-tags" suppressHydrationWarning>
+              <span className={`quote-type quote-${card.quote_type}`}>内容类型: {quoteLabel}</span>
+              <span className={`status-pill status-${card.review_status}`}>审核状态: {statusLabel}</span>
             </div>
-            <p className="person-line">
-              {card.person?.name ?? `Person #${card.person_id}`} ·{" "}
-              {card.person?.organization ?? "Unknown organization"}
+            <p className="source-context-line" suppressHydrationWarning>
+              <span className={`signal-kind signal-kind-${card.signal_kind}`}>信号类型: {signalKind}</span>
+              <span className={`source-type source-type-${card.source_type}`}>来源类型: {sourceType}</span>
+              <span>来源分类: {sourceDomain}</span>
+              <span>关联人物: {personLabel}</span>
             </p>
-            <div className="source-title-row">
-              <p className="source-title-line">{sourceTitle}</p>
-              <p className="source-published-date">
+            <div className="source-title-row" suppressHydrationWarning>
+              <p className="source-title-line" suppressHydrationWarning>{sourceTitle}</p>
+              <p className="source-published-date" suppressHydrationWarning>
                 发布时间:{" "}
                 {card.source_published_at ? (
                   <time dateTime={card.source_published_at}>{publishedDate}</time>
@@ -101,20 +163,20 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
             </div>
           </div>
         </header>
-        <section className="review-compact-body">
-          <div className="evidence-block">
+        <section className="review-compact-body" suppressHydrationWarning>
+          <div className="evidence-block" suppressHydrationWarning>
             <span>证据摘录</span>
-            <blockquote>{card.evidence_excerpt}</blockquote>
+            <blockquote suppressHydrationWarning>{card.evidence_excerpt}</blockquote>
           </div>
-          <div>
-            <h3>中文一句话解读</h3>
-            <p className="zh-summary">{card.summary_zh}</p>
+          <div suppressHydrationWarning>
+            <h3>{/[\u4e00-\u9fa5]/.test(card.summary_zh.replace(/^来源内容提到：/, "")) ? "中文一句话解读" : "一句话观点解读"}</h3>
+            <p className="zh-summary" suppressHydrationWarning>{card.summary_zh}</p>
           </div>
         </section>
         {reviewNote ? (
-          <section className="human-review-note" aria-label="Human review note">
+          <section className="human-review-note" aria-label="Human review note" suppressHydrationWarning>
             <h3>审核备注</h3>
-            <p>{reviewNote}</p>
+            <p suppressHydrationWarning>{reviewNote}</p>
           </section>
         ) : null}
         <a className="source-link" href={card.source_url} target="_blank" rel="noreferrer">
@@ -130,16 +192,18 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
         <header className="card-header">
           <div className="card-identity">
             <div className="card-tags">
-              <span className={`quote-type quote-${card.quote_type}`}>{card.quote_type}</span>
-              <span className="status-pill">{card.review_status}</span>
+              <span className={`quote-type quote-${card.quote_type}`}>内容类型: {quoteLabel}</span>
+              <span className={`status-pill status-${card.review_status}`}>审核状态: {statusLabel}</span>
             </div>
-            <p className="person-line">
-              {card.person?.name ?? `Person #${card.person_id}`} ·{" "}
-              {card.person?.organization ?? "Unknown organization"}
+            <p className="source-context-line">
+              <span className={`signal-kind signal-kind-${card.signal_kind}`}>信号类型: {signalKind}</span>
+              <span className={`source-type source-type-${card.source_type}`}>来源类型: {sourceType}</span>
+              <span>来源分类: {sourceDomain}</span>
+              <span>关联人物: {personLabel}</span>
             </p>
             <div className="source-title-row">
               <p className="source-title-line">{sourceTitle}</p>
-              <p className="source-published-date">
+              <p className="source-published-date" suppressHydrationWarning>
                 发布时间:{" "}
                 {card.source_published_at ? (
                   <time dateTime={card.source_published_at}>{publishedDate}</time>
@@ -204,16 +268,18 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
         <header className="card-header">
           <div className="card-identity">
             <div className="card-tags">
-              <span className="quote-type">AI-ROS 知识沉淀</span>
+              <span className="quote-type">知识类型: AI-ROS 知识沉淀</span>
               <span className="status-pill">{card.knowledge_export_status}</span>
             </div>
-            <p className="person-line">
-              {card.person?.name ?? `Person #${card.person_id}`} ·{" "}
-              {card.person?.organization ?? "Unknown organization"}
+            <p className="source-context-line">
+              <span className={`signal-kind signal-kind-${card.signal_kind}`}>信号类型: {signalKind}</span>
+              <span className={`source-type source-type-${card.source_type}`}>来源类型: {sourceType}</span>
+              <span>来源分类: {sourceDomain}</span>
+              <span>关联人物: {personLabel}</span>
             </p>
             <div className="source-title-row">
               <p className="source-title-line">{sourceTitle}</p>
-              <p className="source-published-date">
+              <p className="source-published-date" suppressHydrationWarning>
                 来源发布时间:{" "}
                 {card.source_published_at ? (
                   <time dateTime={card.source_published_at}>{publishedDate}</time>
@@ -272,12 +338,14 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
       <header className="card-header">
         <div className="card-identity">
           <div className="card-tags">
-            <span className={`quote-type quote-${card.quote_type}`}>{card.quote_type}</span>
-            <span className="status-pill">{card.review_status}</span>
+            <span className={`quote-type quote-${card.quote_type}`}>内容类型: {quoteLabel}</span>
+            <span className={`status-pill status-${card.review_status}`}>审核状态: {statusLabel}</span>
           </div>
-          <p className="person-line">
-            {card.person?.name ?? `Person #${card.person_id}`} ·{" "}
-            {card.person?.organization ?? "Unknown organization"}
+          <p className="source-context-line">
+            <span className={`signal-kind signal-kind-${card.signal_kind}`}>信号类型: {signalKind}</span>
+            <span className={`source-type source-type-${card.source_type}`}>来源类型: {sourceType}</span>
+            <span>来源分类: {sourceDomain}</span>
+            <span>关联人物: {personLabel}</span>
           </p>
           <div className="source-title-row">
             <p className="source-title-line">{sourceTitle}</p>
@@ -369,7 +437,7 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
                   {dimensionEntries.map(([key, dimension]) => (
                     <article key={key} className="dimension-item">
                       <strong>
-                        {dimensionLabels[key] ?? key} · {Math.round(Number(dimension.score) * 100)}%
+                        {dimensionLabels[key] ?? key} · {formatDimensionScore(dimension.score, dimension.judgment_zh)}
                       </strong>
                       <p>{dimension.judgment_zh}</p>
                       <small>{dimension.reason_zh}</small>
@@ -389,6 +457,24 @@ export function ViewpointCard({ card, variant = "default" }: ViewpointCardProps)
                     </li>
                   ))}
                 </ol>
+              </section>
+            ) : null}
+            {hasEssenceAnalysis ? (
+              <section className="essence-analysis-card">
+                <h4>本质分析</h4>
+                <p>{essenceAnalysis.timeless_conclusion_zh}</p>
+                {essenceAnalysis.human_nature_zh ? (
+                  <small>人性/机制：{essenceAnalysis.human_nature_zh}</small>
+                ) : null}
+                {essenceAnalysis.underlying_mechanism_zh ? (
+                  <small>底层机制：{essenceAnalysis.underlying_mechanism_zh}</small>
+                ) : null}
+                {essenceAnalysis.stability_reason_zh ? (
+                  <small>长期有效性：{essenceAnalysis.stability_reason_zh}</small>
+                ) : null}
+                {essenceAnalysis.reuse_scenarios_zh.length > 0 ? (
+                  <p className="principle-line">可复用：{essenceAnalysis.reuse_scenarios_zh.join(" / ")}</p>
+                ) : null}
               </section>
             ) : null}
             {hasKnowledgeDepositValue ? (

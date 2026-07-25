@@ -1,6 +1,5 @@
 from collections.abc import Generator
-
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import event, create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import settings
@@ -12,10 +11,25 @@ class Base(DeclarativeBase):
 
 engine = create_engine(
     settings.database_url,
-    connect_args={"check_same_thread": False}
+    connect_args={"check_same_thread": False, "timeout": 30.0}
     if settings.database_url.startswith("sqlite")
     else {},
 )
+
+if settings.database_url.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def set_sqlite_pragma(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        try:
+            cursor.execute("PRAGMA busy_timeout=30000;")
+        except Exception:
+            pass
+        try:
+            cursor.execute("PRAGMA journal_mode=WAL;")
+        except Exception:
+            pass
+        cursor.close()
+
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
@@ -42,6 +56,11 @@ def ensure_sqlite_schema() -> None:
         "next_actions": "ALTER TABLE viewpoint_cards ADD COLUMN next_actions JSON NOT NULL DEFAULT '[]'",
         "knowledge_deposit_value": (
             "ALTER TABLE viewpoint_cards ADD COLUMN knowledge_deposit_value JSON NOT NULL DEFAULT '{}'"
+        ),
+        "essence_analysis": "ALTER TABLE viewpoint_cards ADD COLUMN essence_analysis JSON NOT NULL DEFAULT '{}'",
+        "signal_kind": (
+            "ALTER TABLE viewpoint_cards ADD COLUMN signal_kind "
+            "VARCHAR(60) NOT NULL DEFAULT 'person_viewpoint'"
         ),
         "pattern_tags": "ALTER TABLE viewpoint_cards ADD COLUMN pattern_tags JSON NOT NULL DEFAULT '[]'",
         "decision_notes": "ALTER TABLE viewpoint_cards ADD COLUMN decision_notes TEXT NOT NULL DEFAULT ''",

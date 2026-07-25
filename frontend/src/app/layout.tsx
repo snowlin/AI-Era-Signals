@@ -16,7 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppStoreProvider>
           <header className="shell-header">
             <Link className="brand" href="/">
-              AI Era Signals
+              AI Era Signals <span className="brand-badge">Signal Engine</span>
             </Link>
             <PrimaryNav />
           </header>

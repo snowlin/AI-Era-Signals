@@ -80,6 +80,15 @@ class OllamaScoreAgent:
         self.fallback_agent = fallback_agent or LocalScoreAgent()
 
     def score(self, score_input: ScoreInput) -> ScoreResult:
+        user_content = (
+            "请仔细评分以下输入的信号事实，只基于事实数据打分：\n\n"
+            f"- 标题: {score_input.title}\n"
+            f"- 引用类型: {score_input.quote_type}\n"
+            f"- 观点 (viewpoint): {score_input.viewpoint}\n"
+            f"- 证据摘录: {score_input.evidence_excerpt}\n"
+            f"- 原始文本: {score_input.raw_text[:800]}\n\n"
+            "注意：若原文未明确涉及职业/岗位或个人学习路线，对应维度必须打低分 (0.10-0.30)！"
+        )
         payload = {
             "model": self.model,
             "stream": False,
@@ -91,7 +100,7 @@ class OllamaScoreAgent:
                 },
                 {
                     "role": "user",
-                    "content": json.dumps(score_input.__dict__, ensure_ascii=False),
+                    "content": user_content,
                 },
             ],
             "options": {
@@ -107,48 +116,62 @@ class OllamaScoreAgent:
             num_predict=self.num_predict,
             timeout_seconds=self.timeout_seconds,
         )
-        try:
-            with trace_ollama("score", self.model, payload["messages"], payload["options"]) as trace_ctx:
-                req = request.Request(
-                    url,
-                    data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
+        import time
+        from urllib.error import HTTPError
+
+        last_exception = None
+        for attempt in range(3):
+            try:
+                with trace_ollama("score", self.model, payload["messages"], payload["options"]) as trace_ctx:
+                    req = request.Request(
+                        url,
+                        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with request.urlopen(req, timeout=self.timeout_seconds) as response:
+                        response_payload = json.loads(response.read().decode("utf-8"))
+                    content = _extract_ollama_content(response_payload)
+                    if trace_ctx:
+                        trace_ctx.output = content
+                        trace_ctx.metadata = {"response_chars": len(content)}
+                log_ollama_success("score", response_chars=len(content))
+                parsed = _parse_json_object(content)
+                return ScoreResult(
+                    career_relevance_score=_required_score(parsed, "career_relevance_score"),
+                    growth_relevance_score=_required_score(parsed, "growth_relevance_score"),
+                    confidence_score=_required_score(parsed, "confidence_score"),
+                    generation_meta={
+                        "provider": "ollama",
+                        "model": self.model,
+                        "fallback_used": False,
+                        "reason": "ollama score agent",
+                    },
                 )
-                with request.urlopen(req, timeout=self.timeout_seconds) as response:
-                    response_payload = json.loads(response.read().decode("utf-8"))
-                content = _extract_ollama_content(response_payload)
-                if trace_ctx:
-                    trace_ctx.output = content
-                    trace_ctx.metadata = {"response_chars": len(content)}
-            log_ollama_success("score", response_chars=len(content))
-            parsed = _parse_json_object(content)
-            return ScoreResult(
-                career_relevance_score=_required_score(parsed, "career_relevance_score"),
-                growth_relevance_score=_required_score(parsed, "growth_relevance_score"),
-                confidence_score=_required_score(parsed, "confidence_score"),
-                generation_meta={
-                    "provider": "ollama",
-                    "model": self.model,
-                    "fallback_used": False,
-                    "reason": "ollama score agent",
-                },
-            )
-        except Exception as exc:
-            log_ollama_failure("score", error=exc)
-            raise_if_ollama_strict("score", exc)
-            fallback = self.fallback_agent.score(score_input)
-            return replace(
-                fallback,
-                generation_meta={
-                    "provider": "local",
-                    "model": "",
-                    "fallback_used": True,
-                    "requested_provider": "ollama",
-                    "requested_model": self.model,
-                    "reason": str(exc),
-                },
-            )
+            except HTTPError as err:
+                last_exception = err
+                if err.code == 429 and attempt < 2:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                break
+            except Exception as exc:
+                last_exception = exc
+                break
+
+        log_ollama_failure("score", error=last_exception or Exception("Ollama score agent failed"))
+        raise_if_ollama_strict("score", last_exception or Exception("Ollama score agent failed"))
+        fallback = self.fallback_agent.score(score_input)
+        return replace(
+            fallback,
+            generation_meta={
+                "provider": "local",
+                "model": "",
+                "fallback_used": True,
+                "requested_provider": "ollama",
+                "requested_model": self.model,
+                "reason": str(last_exception),
+            },
+        )
 
 
 class MockExtractionService:

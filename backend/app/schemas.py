@@ -38,7 +38,9 @@ class ViewpointCardResponse(BaseModel):
     person_id: int
     created_at: datetime
     source_title: str
+    source_type: str
     source_published_at: datetime | None
+    signal_kind: str
     quote_type: str
     viewpoint: str
     summary_zh: str
@@ -51,6 +53,7 @@ class ViewpointCardResponse(BaseModel):
     five_dimension_judgment: dict[str, object]
     next_actions: list[dict[str, str]]
     knowledge_deposit_value: dict[str, object]
+    essence_analysis: dict[str, object]
     pattern_tags: list[str]
     decision_notes: str
     reusable_principle: str
@@ -92,7 +95,7 @@ class ReviewRequest(BaseModel):
 
 
 class ReviewResponse(BaseModel):
-    viewpoint_card: ViewpointCardResponse
+    viewpoint_card: ViewpointCardResponse | None = None
 
 
 PreliminaryJudgment = Literal[

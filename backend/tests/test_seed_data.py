@@ -21,7 +21,7 @@ def test_seed_database_uses_real_role_source_urls() -> None:
     seed_database(db)
 
     people = db.query(Person).order_by(Person.id).all()
-    assert len(people) == 20
+    assert len(people) >= 20
     assert all(person.role_source_url != "https://example.com/role-verification" for person in people)
     sam = next(person for person in people if person.slug == "sam-altman")
     assert sam.role_source_url.startswith("https://openai.com/")

@@ -49,15 +49,15 @@ def test_review_actions_component_tracks_loading_and_errors():
     assert 'type: "reviewSubmissionFailed"' in source
     assert 'role="alert"' in source
     assert "Approving..." in source
-    assert "Saving note..." in source
+    assert "Keeping for check..." in source
     assert "Skipping..." in source
     assert "Approve signal" in source
     assert "Save to AI-ROS" not in source
-    assert "Needs source check" in source
+    assert "Keep for source check" in source
     assert "Skip" in source
     assert 'name="review_note"' in source
     assert "审核备注" in source
-    assert "写下你为什么保存" in source
+    assert "写下你为什么通过" in source
     assert "disabled={isSubmitting}" in source
     assert 'name="viewpoint_id"' in source
     assert 'name="review_status"' in source

@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const navItems = [
-  { href: "/signals", label: "Signals" },
-  { href: "/ai-ros", label: "AI-ROS" },
-  { href: "/ideas", label: "Ideas" },
-  { href: "/people", label: "People" },
-  { href: "/review", label: "Review" },
-  { href: "/reports/daily", label: "Daily" }
+  { href: "/", label: "首页", icon: "🏠" },
+  { href: "/signals", label: "Signals", icon: "📡" },
+  { href: "/ai-ros", label: "AI-ROS", icon: "🧠" },
+  { href: "/ideas", label: "Ideas", icon: "💡" },
+  { href: "/people", label: "People", icon: "👤" },
+  { href: "/review", label: "Review", icon: "⚖️" },
+  { href: "/reports/daily", label: "Daily", icon: "📰" }
 ];
 
 function isActivePath(pathname: string, href: string): boolean {
@@ -25,7 +26,8 @@ export function PrimaryNav() {
         const isActive = isActivePath(pathname, item.href);
         return (
           <Link key={item.href} href={item.href} aria-current={isActive ? "page" : undefined}>
-            {item.label}
+            <span>{item.icon}</span>
+            <span>{item.label}</span>
           </Link>
         );
       })}

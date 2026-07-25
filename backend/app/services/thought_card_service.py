@@ -16,6 +16,7 @@ class ThoughtCardFields:
     resonance_reason_zh: str
     five_dimension_judgment: dict[str, object]
     next_actions: list[dict[str, str]]
+    essence_analysis: dict[str, object]
     knowledge_deposit_value: dict[str, object]
     pattern_tags: list[str]
     decision_notes: str
@@ -32,6 +33,7 @@ def build_default_thought_card_fields(raw_item: RawItem, result: ExtractionResul
         resonance_reason_zh="",
         five_dimension_judgment={},
         next_actions=[],
+        essence_analysis={},
         knowledge_deposit_value={},
         pattern_tags=[],
         decision_notes="",
@@ -55,25 +57,28 @@ def build_thought_card_fields(
     career_implication_zh: str,
     growth_implication_zh: str,
     thought_agent: ThoughtAgent | None = None,
+    force: bool = False,
 ) -> ThoughtCardFields:
     agent = thought_agent or get_thought_agent()
-    thought = agent.analyze(
-        ThoughtInput(
-            person_name=person_name,
-            organization=organization,
-            role_title=role_title,
-            title=raw_item.title,
-            source_url=raw_item.source_url,
-            viewpoint=result.viewpoint,
-            summary_zh=result.summary_zh,
-            career_implication_zh=career_implication_zh,
-            growth_implication_zh=growth_implication_zh,
-            evidence_excerpt=result.evidence_excerpt,
-            raw_text=raw_item.raw_text,
-            quote_type=result.quote_type,
-            confidence_score=result.confidence_score,
-        )
+    thought_input = ThoughtInput(
+        person_name=person_name,
+        organization=organization,
+        role_title=role_title,
+        title=raw_item.title,
+        source_url=raw_item.source_url,
+        viewpoint=result.viewpoint,
+        summary_zh=result.summary_zh,
+        career_implication_zh=career_implication_zh,
+        growth_implication_zh=growth_implication_zh,
+        evidence_excerpt=result.evidence_excerpt,
+        raw_text=raw_item.raw_text,
+        quote_type=result.quote_type,
+        confidence_score=result.confidence_score,
     )
+    try:
+        thought = agent.analyze(thought_input, force=force)
+    except TypeError:
+        thought = agent.analyze(thought_input)
     if thought.needs_review and not _thought_result_has_generated_content(thought):
         return build_default_thought_card_fields(raw_item, result)
     return ThoughtCardFields(
@@ -83,6 +88,7 @@ def build_thought_card_fields(
         resonance_reason_zh=thought.resonance_reason_zh,
         five_dimension_judgment=thought.five_dimension_judgment,
         next_actions=thought.next_actions,
+        essence_analysis=thought.essence_analysis,
         knowledge_deposit_value=thought.knowledge_deposit_value,
         pattern_tags=thought.pattern_tags,
         decision_notes=thought.decision_notes,
@@ -96,6 +102,7 @@ def _thought_result_has_generated_content(thought: ThoughtResult) -> bool:
         thought.resonance_reason_zh
         or thought.five_dimension_judgment
         or thought.next_actions
+        or thought.essence_analysis
         or thought.knowledge_deposit_value
         or thought.product_implication_zh
         or thought.technical_implication_zh

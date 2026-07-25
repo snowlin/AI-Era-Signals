@@ -71,6 +71,7 @@ class ViewpointCard(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     raw_item_id: Mapped[int] = mapped_column(ForeignKey("raw_items.id"), nullable=False)
     person_id: Mapped[int] = mapped_column(ForeignKey("people.id"), nullable=False)
+    signal_kind: Mapped[str] = mapped_column(String(60), nullable=False, default="person_viewpoint")
     quote_type: Mapped[str] = mapped_column(String(40), nullable=False)
     viewpoint: Mapped[str] = mapped_column(Text, nullable=False)
     summary_zh: Mapped[str] = mapped_column(Text, nullable=False)
@@ -83,6 +84,7 @@ class ViewpointCard(TimestampMixin, Base):
     five_dimension_judgment: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
     next_actions: Mapped[list[dict[str, str]]] = mapped_column(JSON, nullable=False, default=list)
     knowledge_deposit_value: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
+    essence_analysis: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
     pattern_tags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     decision_notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     reusable_principle: Mapped[str] = mapped_column(Text, nullable=False, default="")
@@ -107,3 +109,9 @@ class ViewpointCard(TimestampMixin, Base):
     @property
     def source_published_at(self) -> datetime | None:
         return self.raw_item.published_at if self.raw_item else None
+
+    @property
+    def source_type(self) -> str:
+        if not self.raw_item or not self.raw_item.source:
+            return "unknown"
+        return self.raw_item.source.source_type

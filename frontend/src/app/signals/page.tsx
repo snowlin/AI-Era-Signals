@@ -3,6 +3,7 @@ import { PersonTabs } from "@/components/PersonTabs";
 import { ViewpointCard } from "@/components/ViewpointCard";
 import { getPeopleWithMeta, getViewpoints, getViewpointsWithMeta, mergeDataSourceMeta } from "@/lib/api";
 import type { ViewpointFilters } from "@/lib/api";
+import { parseSignalKind, signalKindOptions } from "@/lib/signal-kind";
 
 type SignalsPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -16,12 +17,14 @@ function firstParam(value: string | string[] | undefined): string {
 
 function parseFilters(params: Record<string, string | string[] | undefined>): ViewpointFilters {
   const quoteType = firstParam(params.quote_type);
+  const signalKind = firstParam(params.signal_kind);
   return {
     q: firstParam(params.q),
     person_id: firstParam(params.person_id),
     quote_type: quoteTypeOptions.some((option) => option === quoteType)
       ? (quoteType as ViewpointFilters["quote_type"])
-      : ""
+      : "",
+    signal_kind: parseSignalKind(signalKind)
   };
 }
 
@@ -37,7 +40,8 @@ export default async function SignalsPage({ searchParams }: SignalsPageProps) {
   const filters = parseFilters((await searchParams) ?? {});
   const listFilters = {
     q: filters.q,
-    quote_type: filters.quote_type
+    quote_type: filters.quote_type,
+    signal_kind: filters.signal_kind
   };
   const [peopleResult, allMatchingViewpointsResult] = await Promise.all([
     getPeopleWithMeta(),
@@ -82,6 +86,16 @@ export default async function SignalsPage({ searchParams }: SignalsPageProps) {
             {quoteTypeOptions.map((option) => (
               <option key={option} value={option}>
                 {option}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>Signal type</span>
+          <select name="signal_kind" defaultValue={filters.signal_kind}>
+            {signalKindOptions.map((option) => (
+              <option key={option.value || "all"} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>

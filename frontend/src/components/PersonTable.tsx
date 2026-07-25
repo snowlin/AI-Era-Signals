@@ -24,7 +24,7 @@ export function PersonTable({ people }: PersonTableProps) {
           {people.map((person) => (
             <tr key={person.id}>
               <td>
-                <Link href={`/?person_id=${person.id}`} aria-label={`View viewpoints from ${person.name}`}>
+                <Link href={`/signals?person_id=${person.id}`} aria-label={`View viewpoints from ${person.name}`}>
                   <strong>{person.name}</strong>
                 </Link>
               </td>

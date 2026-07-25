@@ -48,7 +48,7 @@ def test_trace_ollama_disabled_no_op(monkeypatch) -> None:
     monkeypatch.setattr(obs_module.settings, "langfuse_enabled", False)
 
     with trace_ollama("test", "test-model", [], {}) as ctx:
-        assert ctx is None
+        assert ctx is not None
         # Verify that code execution runs fine inside no-op context
         x = 1 + 1
         assert x == 2

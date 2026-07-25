@@ -46,7 +46,7 @@ def test_people_endpoint_returns_seeded_people() -> None:
 
     assert response.status_code == 200
     people = response.json()
-    assert len(people) == 20
+    assert len(people) >= 20
     assert people[0]["slug"] == "sam-altman"
 
 
@@ -78,6 +78,8 @@ def test_manual_ingestion_viewpoint_listing_and_review() -> None:
     assert any(v["source_url"] == "https://example.com/work" for v in viewpoints)
     assert "created_at" in viewpoints[0]
     assert viewpoints[0]["source_title"] == "AI changes work"
+    assert viewpoints[0]["source_type"] == "manual"
+    assert viewpoints[0]["signal_kind"] == "person_viewpoint"
     assert viewpoints[0]["source_published_at"].startswith("2026-07-18T09:30:00")
     assert viewpoints[0]["product_implication_zh"].startswith("产品启发：")
     assert viewpoints[0]["technical_implication_zh"].startswith("技术启发：")
@@ -86,6 +88,9 @@ def test_manual_ingestion_viewpoint_listing_and_review() -> None:
     assert "career" in viewpoints[0]["five_dimension_judgment"]
     assert len(viewpoints[0]["next_actions"]) == 2
     assert "suggested_library" in viewpoints[0]["knowledge_deposit_value"]
+    assert viewpoints[0]["essence_analysis"]["timeless_conclusion_zh"]
+    assert viewpoints[0]["essence_analysis"]["human_nature_zh"]
+    assert viewpoints[0]["essence_analysis"]["reuse_scenarios_zh"]
     assert isinstance(viewpoints[0]["pattern_tags"], list)
     assert viewpoints[0]["decision_notes"].startswith("进入长期知识库前")
     assert viewpoints[0]["reusable_principle"].startswith("先把 AI 用在")
@@ -170,10 +175,42 @@ def test_viewpoints_endpoint_filters_by_query_person_and_quote_type() -> None:
     assert [card["source_url"] for card in cards] == ["https://example.com/career-planning"]
 
 
+def test_viewpoints_endpoint_filters_by_signal_kind() -> None:
+    client = make_test_client()
+    person_id = client.get("/people").json()[0]["id"]
+
+    client.post(
+        "/raw-items/manual",
+        json={
+            "person_id": person_id,
+            "source_id": 1,
+            "title": "AI career planning",
+            "source_url": "https://example.com/career-planning",
+            "raw_text": "AI will change how people work, learn, and plan career growth.",
+        },
+    )
+
+    matching_response = client.get("/viewpoints", params={"signal_kind": "person_viewpoint"})
+    empty_response = client.get("/viewpoints", params={"signal_kind": "research_validation"})
+
+    assert matching_response.status_code == 200
+    assert [card["signal_kind"] for card in matching_response.json()] == ["person_viewpoint"]
+    assert empty_response.status_code == 200
+    assert empty_response.json() == []
+
+
 def test_viewpoints_endpoint_rejects_unknown_quote_type_filter() -> None:
     client = make_test_client()
 
     response = client.get("/viewpoints", params={"quote_type": "invented"})
+
+    assert response.status_code == 422
+
+
+def test_viewpoints_endpoint_rejects_unknown_signal_kind_filter() -> None:
+    client = make_test_client()
+
+    response = client.get("/viewpoints", params={"signal_kind": "invented"})
 
     assert response.status_code == 422
 

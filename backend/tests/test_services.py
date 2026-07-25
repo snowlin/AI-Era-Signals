@@ -6,10 +6,15 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.database import Base
 from app.models import Person, RawItem, Source, ViewpointCard
 from app.services.extraction import ExtractionResult, MockExtractionService
-from app.services.ingestion import ManualRawItemInput, ingest_manual_raw_item, process_pending_raw_items
-from app.services.ingestion import refresh_existing_card_insights
-from app.services.ingestion import refresh_existing_thought_card_fields
-from app.services.ingestion import screen_existing_raw_items
+from app.services.ingestion import (
+    ManualRawItemInput,
+    ingest_manual_raw_item,
+    process_pending_raw_items,
+    refresh_existing_card_insights,
+    refresh_existing_thought_card_fields,
+    regenerate_viewpoint_card_ai_fields,
+    screen_existing_raw_items,
+)
 from app.services.insight_agent import InsightInput, InsightResult
 from app.services.review import list_pending_review_cards, review_viewpoint_card
 from app.services.thought_agent import ThoughtInput, ThoughtResult
@@ -65,8 +70,30 @@ def test_relevant_manual_item_creates_viewpoint_card() -> None:
     assert raw_item.status == "processed"
     assert card is not None
     assert card.quote_type == "media_summary"
+    assert card.signal_kind == "person_viewpoint"
     assert card.review_status == "approved"
     assert card.evidence_excerpt.startswith("AI will change")
+
+
+def test_research_validation_source_creates_research_signal_kind() -> None:
+    db = make_session()
+    person, source = seed_person_and_source(db)
+    source.source_type = "research_validation"
+    db.commit()
+
+    _, card = ingest_manual_raw_item(
+        db,
+        ManualRawItemInput(
+            person_id=person.id,
+            source_id=source.id,
+            title="Study validates AI automation effects",
+            source_url="https://onlinelibrary.wiley.com/rss/journal/30673941",
+            raw_text="A study about AI will change how people work, learn, and plan career growth.",
+        ),
+    )
+
+    assert card is not None
+    assert card.signal_kind == "research_validation"
 
 
 def test_relevant_manual_item_records_generation_meta() -> None:
@@ -92,6 +119,129 @@ def test_relevant_manual_item_records_generation_meta() -> None:
     assert card.generation_meta["score"]["fallback_used"] is False
     assert card.generation_meta["insight"]["fallback_used"] is False
     assert card.generation_meta["thought"]["fallback_used"] is False
+
+
+def test_manual_ingest_reuses_existing_source_url_across_people() -> None:
+    db = make_session()
+    person, source = seed_person_and_source(db)
+    other_person = Person(
+        name="Elon Musk",
+        slug="elon-musk",
+        organization="xAI",
+        role_title="Founder",
+        role_source_url="https://x.ai/",
+        last_verified_at=datetime(2026, 6, 16, tzinfo=UTC),
+        tracking_keywords=["Elon Musk", "xAI"],
+        tier="tier_1",
+    )
+    db.add(other_person)
+    db.commit()
+    db.refresh(other_person)
+
+    raw_item, card = ingest_manual_raw_item(
+        db,
+        ManualRawItemInput(
+            person_id=person.id,
+            source_id=source.id,
+            title="Shared AI career source",
+            source_url="https://example.com/shared-ai-source",
+            raw_text="AI will change how people work, learn, and plan career growth.",
+        ),
+    )
+    duplicate_raw_item, duplicate_card = ingest_manual_raw_item(
+        db,
+        ManualRawItemInput(
+            person_id=other_person.id,
+            source_id=source.id,
+            title="Shared AI career source",
+            source_url="https://example.com/shared-ai-source",
+            raw_text="AI will change how people work, learn, and plan career growth.",
+        ),
+    )
+
+    assert card is not None
+    assert duplicate_card is not None
+    assert duplicate_raw_item.id == raw_item.id
+    assert duplicate_card.id == card.id
+    assert db.query(RawItem).filter_by(source_url="https://example.com/shared-ai-source").count() == 1
+    assert db.query(ViewpointCard).filter_by(source_url="https://example.com/shared-ai-source").count() == 1
+
+
+def test_pending_review_queue_dedupes_same_source_url_and_prefers_title_person_match() -> None:
+    db = make_session()
+    person, source = seed_person_and_source(db)
+    matched_person = Person(
+        name="Reid Hoffman",
+        slug="reid-hoffman",
+        organization="LinkedIn and Inflection AI",
+        role_title="Founder",
+        role_source_url="https://www.reidhoffman.org/",
+        last_verified_at=datetime(2026, 6, 16, tzinfo=UTC),
+        tracking_keywords=["Reid Hoffman", "Inflection AI"],
+        tier="tier_1",
+    )
+    db.add(matched_person)
+    db.commit()
+    db.refresh(matched_person)
+
+    shared_url = "https://www.reddit.com/r/example/comments/shared/reid_hoffman_analysis/"
+    mismatched_raw_item = RawItem(
+        person_id=person.id,
+        source_id=source.id,
+        title="Reid Hoffman is discussed in an AI network analysis",
+        source_url=shared_url,
+        raw_text="The post discusses Reid Hoffman and AI networks.",
+        status="needs_review",
+    )
+    matched_raw_item = RawItem(
+        person_id=matched_person.id,
+        source_id=source.id,
+        title="Reid Hoffman is discussed in an AI network analysis",
+        source_url=shared_url,
+        raw_text="The post discusses Reid Hoffman and AI networks.",
+        status="needs_review",
+    )
+    db.add_all([mismatched_raw_item, matched_raw_item])
+    db.flush()
+    mismatched_card = ViewpointCard(
+        raw_item_id=mismatched_raw_item.id,
+        person_id=person.id,
+        quote_type="media_summary",
+        viewpoint="The post discusses Reid Hoffman and AI networks.",
+        summary_zh="来源内容提到 Reid Hoffman。",
+        career_implication_zh="需要人工核对人物关联。",
+        growth_implication_zh="需要人工核对人物关联。",
+        career_relevance_score=0.62,
+        growth_relevance_score=0.58,
+        confidence_score=0.55,
+        evidence_excerpt="The post discusses Reid Hoffman and AI networks.",
+        source_url=shared_url,
+        review_status="pending",
+        human_reviewed=False,
+    )
+    matched_card = ViewpointCard(
+        raw_item_id=matched_raw_item.id,
+        person_id=matched_person.id,
+        quote_type="media_summary",
+        viewpoint="Reid Hoffman is discussed in an AI network analysis.",
+        summary_zh="来源内容提到 Reid Hoffman。",
+        career_implication_zh="需要人工核对来源。",
+        growth_implication_zh="需要人工核对来源。",
+        career_relevance_score=0.64,
+        growth_relevance_score=0.6,
+        confidence_score=0.57,
+        evidence_excerpt="The post discusses Reid Hoffman and AI networks.",
+        source_url=shared_url,
+        review_status="pending",
+        human_reviewed=False,
+    )
+    db.add_all([mismatched_card, matched_card])
+    db.commit()
+
+    cards = list_pending_review_cards(db)
+
+    assert [card.source_url for card in cards] == [shared_url]
+    assert cards[0].person.name == "Reid Hoffman"
 
 
 def test_review_viewpoint_card_records_human_review_note() -> None:
@@ -189,6 +339,7 @@ def test_thought_card_service_marks_default_fields_as_not_generated() -> None:
     assert fields.product_implication_zh == ""
     assert fields.technical_implication_zh == ""
     assert fields.startup_implication_zh == ""
+    assert fields.essence_analysis == {}
     assert fields.pattern_tags == []
     assert fields.decision_notes == ""
     assert fields.reusable_principle == ""
@@ -513,6 +664,7 @@ def test_refresh_existing_thought_card_fields_can_target_missing_ai_ros_v2_field
     assert set(old_card.five_dimension_judgment) == {"career", "learning", "product", "technical", "startup"}
     assert old_card.next_actions
     assert old_card.knowledge_deposit_value
+    assert old_card.essence_analysis
     assert complete_card.resonance_reason_zh == "已有共鸣原因，不应被旧数据回填覆盖。"
     assert complete_card.next_actions == [{"action_type": "archive", "priority": "low", "action_zh": "保留现有行动"}]
 
@@ -556,6 +708,7 @@ def test_missing_thought_backfill_does_not_overwrite_when_agent_generates_no_con
                 resonance_reason_zh="",
                 five_dimension_judgment={},
                 next_actions=[],
+                essence_analysis={},
                 knowledge_deposit_value={},
                 product_implication_zh="",
                 technical_implication_zh="",
@@ -616,3 +769,37 @@ def test_screen_existing_raw_items_rejects_low_quality_cards() -> None:
     assert summary.filtered_items == 1
     assert raw_item.status == "not_relevant"
     assert card.review_status == "rejected"
+
+
+def test_regenerate_viewpoint_card_ai_fields_recomputes_card_judgments() -> None:
+    db = make_session()
+    person, source = seed_person_and_source(db)
+    raw_item, card = ingest_manual_raw_item(
+        db,
+        ManualRawItemInput(
+            person_id=person.id,
+            source_id=source.id,
+            title="AI workflow and career growth",
+            source_url="https://example.com/ai-regenerate",
+            raw_text="AI agents will reshape software engineering, career learning, and startup strategies.",
+        ),
+    )
+    assert card is not None
+
+    class CustomRegenInsightAgent:
+        def analyze(self, insight_input: InsightInput) -> InsightResult:
+            return InsightResult(
+                career_implication_zh="重新生成的职业判定：研发岗位逐步转向系统编排与规范设计。",
+                growth_implication_zh="重新生成的成长判定：强化深度思考与规范定义能力。",
+                confidence_reason="重新生成测试证据充足",
+                needs_review=False,
+            )
+
+    updated_card = regenerate_viewpoint_card_ai_fields(db, card.id, insight_agent=CustomRegenInsightAgent())
+
+    assert updated_card.id == card.id
+    assert updated_card.career_implication_zh.startswith("重新生成的职业判定")
+    assert updated_card.growth_implication_zh.startswith("重新生成的成长判定")
+    assert updated_card.resonance_reason_zh != ""
+    assert set(updated_card.five_dimension_judgment) == {"career", "learning", "product", "technical", "startup"}
+

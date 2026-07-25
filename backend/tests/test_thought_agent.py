@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from urllib.error import URLError
 
 from app.models import RawItem
@@ -6,6 +7,75 @@ from app.services.extraction import ExtractionResult
 from app.services.thought_agent import LocalThoughtAgent, ThoughtInput
 from app.services import thought_agent as thought_agent_module
 from app.services.thought_card_service import build_thought_card_fields
+
+
+ROOT = Path(__file__).resolve().parents[1]
+THOUGHT_AGENT_PROMPT = ROOT / "app" / "prompts" / "thought_agent.txt"
+
+
+def test_essence_analysis_skill_module_exists() -> None:
+    source = thought_agent_module.essence_analysis_skill
+
+    assert hasattr(source, "build_local_essence_analysis")
+    assert hasattr(source, "sanitize_essence_analysis")
+
+
+def test_thought_agent_prompt_defines_dimension_score_scale() -> None:
+    source = THOUGHT_AGENT_PROMPT.read_text()
+
+    assert "五维判断评分语义" in source
+    assert "高相关" in source
+    assert "0.86-0.95" in source
+    assert "中高相关" in source
+    assert "0.72-0.85" in source
+    assert "中等相关" in source
+    assert "0.50-0.71" in source
+    assert "低相关" in source
+    assert "0.10-0.49" in source
+
+
+def test_sanitize_five_dimension_judgment_calibrates_overconfident_scores_from_text_labels() -> None:
+    raw = {
+        "career": {
+            "score": 1.0,
+            "judgment_zh": "高相关性。",
+            "reason_zh": "模型认为相关。",
+            "evidence_anchor": "source anchor",
+        },
+        "learning": {
+            "score": 1.0,
+            "judgment_zh": "中高相关性。",
+            "reason_zh": "模型认为相关。",
+            "evidence_anchor": "source anchor",
+        },
+        "product": {
+            "score": 1.0,
+            "judgment_zh": "中等相关性。",
+            "reason_zh": "模型认为相关。",
+            "evidence_anchor": "source anchor",
+        },
+        "technical": {
+            "score": 1.0,
+            "judgment_zh": "低相关性。",
+            "reason_zh": "模型认为相关。",
+            "evidence_anchor": "source anchor",
+        },
+        "startup": {
+            "score": 1.0,
+            "judgment_zh": "观察价值。",
+            "reason_zh": "模型认为相关。",
+            "evidence_anchor": "source anchor",
+        },
+    }
+
+    result = thought_agent_module.sanitize_five_dimension_judgment(raw)
+
+    assert set(result) == {"career", "learning", "product", "technical", "startup"}
+    assert result["career"]["score"] == 0.9
+    assert result["learning"]["score"] == 0.78
+    assert result["product"]["score"] == 0.62
+    assert result["technical"]["score"] == 0.35
+    assert result["startup"]["score"] == 0.55
 
 
 def make_thought_input(
@@ -47,6 +117,11 @@ def test_local_thought_agent_generates_source_grounded_ai_ros_fields() -> None:
     for dimension in result.five_dimension_judgment.values():
         assert {"score", "judgment_zh", "reason_zh", "evidence_anchor"}.issubset(dimension)
     assert result.next_actions
+    assert result.essence_analysis["timeless_conclusion_zh"]
+    assert result.essence_analysis["human_nature_zh"]
+    assert result.essence_analysis["underlying_mechanism_zh"]
+    assert result.essence_analysis["stability_reason_zh"]
+    assert result.essence_analysis["reuse_scenarios_zh"]
     assert result.next_actions[0]["action_type"] in {
         "verify_source",
         "track_person",
@@ -91,6 +166,7 @@ def test_local_thought_agent_does_not_generate_for_thin_evidence() -> None:
     assert result.resonance_reason_zh == ""
     assert result.five_dimension_judgment == {}
     assert result.next_actions == []
+    assert result.essence_analysis == {}
     assert result.knowledge_deposit_value == {}
     assert result.pattern_tags == []
     assert result.decision_notes == ""
@@ -184,6 +260,13 @@ def test_ollama_thought_agent_uses_local_model_response(monkeypatch) -> None:
                                     "suggested_library": "pattern_library",
                                     "pattern_tags": ["agent_pattern", "workflow_pattern"],
                                 },
+                                "essence_analysis": {
+                                    "timeless_conclusion_zh": "人会更信任可复核的自动化，而不是无法解释的黑盒替代。",
+                                    "human_nature_zh": "人在高风险协作里需要控制感、责任边界和可追溯证据。",
+                                    "underlying_mechanism_zh": "信任来自可验证过程，而不只来自输出结果。",
+                                    "stability_reason_zh": "无论模型能力如何变化，人对责任、风险和证据的需求都会长期存在。",
+                                    "reuse_scenarios_zh": ["agent 产品设计", "审核工作流", "AI-ROS 决策库"],
+                                },
                                 "product_implication_zh": "产品侧应把 agent 设计成可复核的工作台，而不是黑盒按钮。",
                                 "technical_implication_zh": "技术侧应沉淀 workflow_pattern 和 review loop。",
                                 "startup_implication_zh": "创业侧可寻找垂直团队中重复复核流程的自动化机会。",
@@ -220,6 +303,7 @@ def test_ollama_thought_agent_uses_local_model_response(monkeypatch) -> None:
     assert result.resonance_reason_zh.startswith("这条信号")
     assert result.five_dimension_judgment["product"]["score"] == 0.86
     assert result.next_actions[0]["action_type"] == "verify_source"
+    assert result.essence_analysis["timeless_conclusion_zh"].startswith("人会更信任")
     assert result.knowledge_deposit_value["suggested_library"] == "pattern_library"
     assert result.product_implication_zh.startswith("产品侧应")
     assert result.pattern_tags == ["agent_pattern", "workflow_pattern"]
@@ -254,6 +338,7 @@ def test_ollama_thought_agent_returns_not_generated_when_unavailable(monkeypatch
     assert result.resonance_reason_zh == ""
     assert result.five_dimension_judgment == {}
     assert result.next_actions == []
+    assert result.essence_analysis == {}
     assert result.knowledge_deposit_value == {}
     assert result.pattern_tags == []
 
@@ -373,6 +458,7 @@ def test_build_thought_card_fields_preserves_reviewable_thought_draft() -> None:
                 resonance_reason_zh=draft.resonance_reason_zh,
                 five_dimension_judgment=draft.five_dimension_judgment,
                 next_actions=draft.next_actions,
+                essence_analysis=draft.essence_analysis,
                 knowledge_deposit_value=draft.knowledge_deposit_value,
                 product_implication_zh=draft.product_implication_zh,
                 technical_implication_zh=draft.technical_implication_zh,
@@ -398,6 +484,7 @@ def test_build_thought_card_fields_preserves_reviewable_thought_draft() -> None:
     assert fields.resonance_reason_zh
     assert set(fields.five_dimension_judgment) == {"career", "learning", "product", "technical", "startup"}
     assert fields.next_actions
+    assert fields.essence_analysis["timeless_conclusion_zh"]
     assert fields.knowledge_export_status == "needs_review"
 
 
@@ -439,6 +526,7 @@ def test_build_thought_card_fields_maps_generated_result() -> None:
     assert fields.resonance_reason_zh
     assert set(fields.five_dimension_judgment) == {"career", "learning", "product", "technical", "startup"}
     assert fields.next_actions
+    assert fields.essence_analysis["timeless_conclusion_zh"]
     assert fields.knowledge_deposit_value["value_level"] in {"medium", "high"}
     assert fields.pattern_tags
     assert fields.knowledge_export_status == "needs_review"

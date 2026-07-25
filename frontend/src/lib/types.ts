@@ -26,7 +26,24 @@ export type ViewpointCard = {
   person_id: number;
   created_at: string;
   source_title: string;
+  source_type:
+    | "manual"
+    | "rss"
+    | "research_validation"
+    | "community_discussion"
+    | "media_analysis"
+    | "policy_media"
+    | "official_statement"
+    | "social_post"
+    | "unknown";
   source_published_at: string | null;
+  signal_kind:
+    | "person_viewpoint"
+    | "research_validation"
+    | "community_signal"
+    | "media_interpretation"
+    | "policy_context"
+    | "official_statement";
   quote_type: "direct_quote" | "paraphrase" | "media_summary" | "uncertain";
   viewpoint: string;
   summary_zh: string;
@@ -57,6 +74,15 @@ export type ViewpointCard = {
     priority: "low" | "medium" | "high";
     action_zh: string;
   }[];
+  essence_analysis:
+    | {
+        timeless_conclusion_zh: string;
+        human_nature_zh: string;
+        underlying_mechanism_zh: string;
+        stability_reason_zh: string;
+        reuse_scenarios_zh: string[];
+      }
+    | Record<string, never>;
   knowledge_deposit_value:
     | {
         value_level: "none" | "low" | "medium" | "high";

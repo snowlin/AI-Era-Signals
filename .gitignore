@@ -16,3 +16,6 @@ coverage/
 *.tsbuildinfo
 build/
 .worktrees/
+*.db-shm
+*.db-wal
+*.ai-development-backup.*

@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_host: str = "https://cloud.langfuse.com"
+    phoenix_enabled: bool = False
+    phoenix_port: int = 6006
 
     @field_validator("database_url")
     @classmethod

@@ -7,6 +7,7 @@ function hasKnowledgeDeposit(card: ViewpointCardType): boolean {
   const knowledgeValue = card.knowledge_deposit_value;
   return (
     ("value_level" in knowledgeValue && knowledgeValue.value_level !== "none") ||
+    ("timeless_conclusion_zh" in card.essence_analysis && Boolean(card.essence_analysis.timeless_conclusion_zh.trim())) ||
     Boolean(card.resonance_reason_zh.trim()) ||
     Boolean(card.reusable_principle.trim()) ||
     Boolean(card.decision_notes.trim()) ||

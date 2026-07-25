@@ -137,7 +137,20 @@ def test_collect_feed_urls_free_sources_adds_no_cost_discovery_feeds() -> None:
     assert any("api.gdeltproject.org/api/v2/doc/doc" in url and "format=rss" in url for url in urls)
     assert any(url.startswith("https://www.reddit.com/search.rss") for url in urls)
     assert any(url.startswith("http://export.arxiv.org/api/query") for url in urls)
+    assert "https://onlinelibrary.wiley.com/rss/journal/30673941" in urls
     assert not any("api.x.com" in url or "tiktokapis.com" in url for url in urls)
+
+
+def test_wiley_feed_is_classified_as_research_validation_source() -> None:
+    assert rss_ingest.source_type_for_feed_url("https://onlinelibrary.wiley.com/rss/journal/30673941") == (
+        "research_validation"
+    )
+    assert rss_ingest.source_type_for_feed_url("https://onlinelibrary.wiley.com/rss/journal/example/") == (
+        "research_validation"
+    )
+    assert rss_ingest.source_type_for_feed_url("https://openai.com/news/rss.xml") == "rss"
+    assert rss_ingest.source_type_for_feed_url("https://hnrss.org/newest?q=AI&points=50") == "community_discussion"
+    assert rss_ingest.source_type_for_feed_url("https://www.techdirt.com/feed/") == "media_analysis"
 
 
 def test_load_source_account_feeds_reads_manual_manifest(tmp_path) -> None:
@@ -333,15 +346,58 @@ def test_fetch_rss_feed_uses_request_timeout(monkeypatch) -> None:
         def read(self) -> bytes:
             return b"<rss />"
 
-    def fake_urlopen(request, timeout):
-        captured["request"] = request
-        captured["timeout"] = timeout
-        return FakeResponse()
+    class FakeOpener:
+        def open(self, request, timeout):
+            captured["request"] = request
+            captured["timeout"] = timeout
+            return FakeResponse()
 
-    monkeypatch.setattr(rss_ingest.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(rss_ingest.urllib.request, "build_opener", lambda *_: FakeOpener())
 
     assert rss_ingest.fetch_rss_feed("https://example.test/feed.xml", timeout_seconds=7) == b"<rss />"
     assert captured["timeout"] == 7
+
+
+def test_fetch_rss_feed_uses_fresh_anonymous_opener_per_request(monkeypatch) -> None:
+    openers = []
+    handler_names = []
+
+    class FakeResponse:
+        def __init__(self, body: bytes):
+            self.body = body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def read(self) -> bytes:
+            return self.body
+
+    class FakeOpener:
+        def __init__(self):
+            openers.append(self)
+
+        def open(self, request, timeout):
+            assert "Cookie" not in request.headers
+            assert request.headers["Cache-control"] == "no-cache"
+            return FakeResponse(f"<rss>{len(openers)}</rss>".encode())
+
+    def fake_build_opener(*handlers):
+        handler_names.append([type(handler).__name__ for handler in handlers])
+        return FakeOpener()
+
+    monkeypatch.setattr(rss_ingest.urllib.request, "build_opener", fake_build_opener)
+
+    first = rss_ingest.fetch_rss_feed("https://example.test/feed.xml")
+    second = rss_ingest.fetch_rss_feed("https://example.test/feed.xml")
+
+    assert first == b"<rss>1</rss>"
+    assert second == b"<rss>2</rss>"
+    assert len(openers) == 2
+    assert openers[0] is not openers[1]
+    assert all("HTTPCookieProcessor" in names for names in handler_names)
 
 
 def test_useful_feed_item_runs_ingestion(monkeypatch) -> None:
@@ -355,7 +411,8 @@ def test_useful_feed_item_runs_ingestion(monkeypatch) -> None:
     calls = []
 
     class FakeDB:
-        pass
+        def scalar(self, _statement):
+            return None
 
     class FakeSource:
         id = 7
@@ -374,6 +431,34 @@ def test_useful_feed_item_runs_ingestion(monkeypatch) -> None:
     assert calls[0][1].published_at == datetime(2026, 7, 20, 8, 37, tzinfo=UTC)
 
 
+def test_feed_item_is_skipped_when_source_url_already_ingested_for_another_person(monkeypatch) -> None:
+    person = make_person("Geoffrey Hinton", "University of Toronto")
+    item = rss_ingest.FeedItem(
+        title="Three Ways to Think About AI and Jobs",
+        link="https://www.reddit.com/r/example/comments/abc/three_ways_to_think_about_ai_and_jobs/",
+        description="Geoffrey Hinton and Dario Amodei are mentioned in an article about AI and jobs.",
+    )
+    calls = []
+
+    class FakeDB:
+        def scalar(self, _statement):
+            return object()
+
+    class FakeSource:
+        id = 7
+
+    def fake_ingest(*_):
+        calls.append("called")
+        return object(), None
+
+    monkeypatch.setattr(rss_ingest, "ingest_manual_raw_item", fake_ingest)
+
+    outcome = rss_ingest.process_feed_match(FakeDB(), FakeSource(), person, item)
+
+    assert outcome == "duplicate"
+    assert calls == []
+
+
 def test_low_quality_feed_item_is_filtered_before_ingestion(monkeypatch) -> None:
     person = make_person("Fei-Fei Li", "Stanford University")
     item = rss_ingest.FeedItem(
@@ -384,7 +469,8 @@ def test_low_quality_feed_item_is_filtered_before_ingestion(monkeypatch) -> None
     calls = []
 
     class FakeDB:
-        pass
+        def scalar(self, _statement):
+            return None
 
     class FakeSource:
         id = 7
@@ -408,6 +494,9 @@ def test_medium_quality_feed_item_marks_card_for_review(monkeypatch) -> None:
     class FakeDB:
         def __init__(self):
             self.committed = False
+
+        def scalar(self, _statement):
+            return None
 
         def commit(self):
             self.committed = True

@@ -21,9 +21,11 @@ def test_models_create_expected_tables() -> None:
         "five_dimension_judgment",
         "next_actions",
         "knowledge_deposit_value",
+        "essence_analysis",
         "pattern_tags",
         "decision_notes",
         "reusable_principle",
         "knowledge_export_status",
         "generation_meta",
+        "signal_kind",
     }.issubset(viewpoint_columns)

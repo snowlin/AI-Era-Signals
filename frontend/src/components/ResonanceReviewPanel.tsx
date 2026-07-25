@@ -1,7 +1,13 @@
+"use client";
+
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { formatDimensionScore } from "@/lib/dimension-scoring";
 import type { ViewpointCard } from "@/lib/types";
 
 type ResonanceReviewPanelProps = {
   card: ViewpointCard;
+  onRegenerateAction?: (formData: FormData) => Promise<void>;
 };
 
 const dimensionLabels: Record<string, string> = {
@@ -12,13 +18,15 @@ const dimensionLabels: Record<string, string> = {
   startup: "创业"
 };
 
-export function ResonanceReviewPanel({ card }: ResonanceReviewPanelProps) {
-  const dimensionEntries = Object.entries(card.five_dimension_judgment).filter(
-    ([, dimension]) => "score" in dimension && "judgment_zh" in dimension
+const dimensionOrder = ["career", "learning", "product", "technical", "startup"] as const;
+
+export function ResonanceReviewPanel({ card, onRegenerateAction }: ResonanceReviewPanelProps) {
+  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+
+  const dimensionEntries = dimensionOrder.map((key) => [key, card.five_dimension_judgment[key]] as const).filter(
+    ([, dimension]) => dimension && "score" in dimension && "judgment_zh" in dimension
   );
-  const topDimensions = dimensionEntries
-    .sort(([, left], [, right]) => Number(right.score) - Number(left.score))
-    .slice(0, 3);
   const knowledgeValue = card.knowledge_deposit_value;
   const hasKnowledgeValue = "value_level" in knowledgeValue && knowledgeValue.value_level !== "none";
   const evidenceRisks = [
@@ -32,16 +40,40 @@ export function ResonanceReviewPanel({ card }: ResonanceReviewPanelProps) {
   const recommendation =
     evidenceRisks.length > 0
       ? "先核对来源"
-      : card.resonance_reason_zh || topDimensions.length > 0 || hasKnowledgeValue
+      : card.resonance_reason_zh || dimensionEntries.length > 0 || hasKnowledgeValue
         ? "可保存候选"
         : "暂时略过";
 
   return (
     <section className="resonance-review-panel" aria-label="Resonance review">
       <div className="resonance-review-heading">
-        <p className="kicker">共鸣筛选</p>
-        <h3>这条信号为什么可能对我有用？</h3>
-        <strong>{recommendation}</strong>
+        <div>
+          <p className="kicker">共鸣筛选</p>
+          <h3>这条信号为什么可能对我有用？</h3>
+        </div>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+          {onRegenerateAction ? (
+            <form
+              action={(formData) => {
+                startTransition(async () => {
+                  await onRegenerateAction(formData);
+                  router.refresh();
+                });
+              }}
+            >
+              <input type="hidden" name="viewpoint_id" value={card.id} />
+              <button
+                type="submit"
+                disabled={isPending}
+                className="regenerate-btn"
+                title="重新调用 AI 提取并推导共鸣原因与五维判断"
+              >
+                {isPending ? "✨ 生成中..." : "🤖 重新生成 AI 判断"}
+              </button>
+            </form>
+          ) : null}
+          <strong>{recommendation}</strong>
+        </div>
       </div>
 
       <div className="resonance-summary-strip">
@@ -51,13 +83,13 @@ export function ResonanceReviewPanel({ card }: ResonanceReviewPanelProps) {
         </section>
         <section>
           <h4>五维判断</h4>
-          {topDimensions.length > 0 ? (
+          {dimensionEntries.length > 0 ? (
             <ul className="dimension-review-list">
-              {topDimensions.map(([key, dimension]) => (
+              {dimensionEntries.map(([key, dimension]) => (
                 <li className="dimension-review-item" key={key}>
                   <div className="dimension-review-heading">
                     <span>{dimensionLabels[key] ?? key}</span>
-                    <strong>{Math.round(Number(dimension.score) * 100)}%</strong>
+                    <strong>{formatDimensionScore(dimension.score, dimension.judgment_zh)}</strong>
                   </div>
                   <p>{dimension.judgment_zh}</p>
                   {dimension.reason_zh ? <small>{dimension.reason_zh}</small> : null}

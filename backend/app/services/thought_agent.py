@@ -14,6 +14,8 @@ from app.services.ollama_debug import (
     log_ollama_success,
     raise_if_ollama_strict,
 )
+from app.services import essence_analysis_skill
+from app.services.essence_analysis_skill import EssenceInput, build_local_essence_analysis, sanitize_essence_analysis
 from app.services.observability import trace_ollama
 from app.prompts import THOUGHT_AGENT_INSTRUCTIONS
 
@@ -72,6 +74,7 @@ class ThoughtResult:
     resonance_reason_zh: str
     five_dimension_judgment: dict[str, dict[str, object]]
     next_actions: list[dict[str, str]]
+    essence_analysis: dict[str, object]
     knowledge_deposit_value: dict[str, object]
     product_implication_zh: str
     technical_implication_zh: str
@@ -85,12 +88,12 @@ class ThoughtResult:
 
 
 class ThoughtAgent(Protocol):
-    def analyze(self, thought_input: ThoughtInput) -> ThoughtResult:
+    def analyze(self, thought_input: ThoughtInput, force: bool = False) -> ThoughtResult:
         ...
 
 
 class LocalThoughtAgent:
-    def analyze(self, thought_input: ThoughtInput) -> ThoughtResult:
+    def analyze(self, thought_input: ThoughtInput, force: bool = False) -> ThoughtResult:
         source_evidence = _compact(
             " ".join(
                 [
@@ -111,7 +114,7 @@ class LocalThoughtAgent:
                 ]
             )
         )
-        if _has_thin_evidence(thought_input, source_evidence):
+        if _has_thin_evidence(thought_input, source_evidence, force=force):
             return not_generated_result("证据太薄或置信度不足，AI-ROS thought layer 未生成。")
 
         lowered = source_evidence.lower()
@@ -119,6 +122,14 @@ class LocalThoughtAgent:
         actor = f"{thought_input.person_name}（{thought_input.organization} {thought_input.role_title}）"
         pattern_tags = infer_pattern_tags(lowered)
         five_dimension_judgment = build_local_five_dimension_judgment(thought_input, title_anchor, source_evidence)
+        essence_analysis = build_local_essence_analysis(
+            EssenceInput(
+                actor=actor,
+                title_anchor=title_anchor,
+                source_evidence=evidence,
+                pattern_tags=pattern_tags,
+            )
+        )
         knowledge_deposit_value = {
             "value_level": "high" if {"agent_pattern", "workflow_pattern"} & set(pattern_tags) else "medium",
             "value_reason_zh": "这条信号能转化为职业观察、学习主题或 AI-ROS 决策素材。",
@@ -145,6 +156,7 @@ class LocalThoughtAgent:
                     "action_zh": "把这条信号转成一个小实验或学习主题，验证它是否能复用到自己的 AI-ROS 工作流。",
                 },
             ],
+            essence_analysis=essence_analysis,
             knowledge_deposit_value=knowledge_deposit_value,
             product_implication_zh=(
                 f"产品启发：{actor} 在「{title_anchor}」中的信号提示，产品应把 AI 能力设计成可复核、"
@@ -187,12 +199,27 @@ class OllamaThoughtAgent:
         self.num_predict = num_predict
         self.fallback_agent = fallback_agent or LocalThoughtAgent()
 
-    def analyze(self, thought_input: ThoughtInput) -> ThoughtResult:
+    def analyze(self, thought_input: ThoughtInput, force: bool = False) -> ThoughtResult:
         evidence = _compact(f"{thought_input.title} {thought_input.evidence_excerpt} {thought_input.raw_text[:900]}")
-        if _has_thin_evidence(thought_input, evidence):
+        if _has_thin_evidence(thought_input, evidence, force=force):
             log_ollama_skip("thought", reason="thin_evidence_or_low_confidence")
             return not_generated_result("证据太薄或置信度不足，AI-ROS thought layer 未生成。")
 
+        user_content = (
+            "请仔细分析以下输入的信号事实，严格按照 System Prompt 中的核心约束与输出 JSON 格式蓝图生成 JSON：\n\n"
+            f"### 1. 来源基本信息\n"
+            f"- 人物与机构: {thought_input.person_name} ({thought_input.organization} {thought_input.role_title})\n"
+            f"- 标题: {thought_input.title}\n"
+            f"- 来源 URL: {thought_input.source_url}\n\n"
+            f"### 2. 观点与证据事实\n"
+            f"- 核心观点 (viewpoint): {thought_input.viewpoint}\n"
+            f"- 中文摘要 (summary_zh): {thought_input.summary_zh}\n"
+            f"- 证据摘录 (evidence_excerpt): {thought_input.evidence_excerpt}\n"
+            f"- 职业启示 (career_implication_zh): {thought_input.career_implication_zh}\n"
+            f"- 增长启示 (growth_implication_zh): {thought_input.growth_implication_zh}\n"
+            f"- 原始文本 (raw_text): {thought_input.raw_text[:1000]}\n\n"
+            "注意：所有推导必须 100% 绑定上述事实。如果原文未提及创业或职业规划，该维度必须打低分 (0.10-0.49) 并写明“原文未提及”，严禁编造虚构细节！"
+        )
         payload = {
             "model": self.model,
             "stream": False,
@@ -204,7 +231,7 @@ class OllamaThoughtAgent:
                 },
                 {
                     "role": "user",
-                    "content": json.dumps(asdict(thought_input), ensure_ascii=False),
+                    "content": user_content,
                 },
             ],
             "options": {
@@ -220,77 +247,93 @@ class OllamaThoughtAgent:
             num_predict=self.num_predict,
             timeout_seconds=self.timeout_seconds,
         )
-        try:
-            with trace_ollama("thought", self.model, payload["messages"], payload["options"]) as trace_ctx:
-                req = request.Request(
-                    url,
-                    data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
-                )
-                with request.urlopen(req, timeout=self.timeout_seconds) as response:
-                    response_payload = json.loads(response.read().decode("utf-8"))
-                content = _extract_ollama_content(response_payload)
-                if trace_ctx:
-                    trace_ctx.output = content
-                    trace_ctx.metadata = {"response_chars": len(content)}
-            log_ollama_success("thought", response_chars=len(content))
-            parsed = _parse_json_object(content)
-            knowledge_deposit_value = sanitize_knowledge_deposit_value(parsed.get("knowledge_deposit_value"))
-            return ThoughtResult(
-                resonance_reason_zh=_optional_string(parsed, "resonance_reason_zh"),
-                five_dimension_judgment=sanitize_five_dimension_judgment(parsed.get("five_dimension_judgment")),
-                next_actions=sanitize_next_actions(parsed.get("next_actions")),
-                knowledge_deposit_value=knowledge_deposit_value,
-                product_implication_zh=_optional_string(parsed, "product_implication_zh"),
-                technical_implication_zh=_optional_string(parsed, "technical_implication_zh"),
-                startup_implication_zh=_optional_string(parsed, "startup_implication_zh"),
-                pattern_tags=sanitize_pattern_tags(parsed.get("pattern_tags"))
-                or sanitize_pattern_tags(knowledge_deposit_value.get("pattern_tags")),
-                decision_notes=_optional_string(parsed, "decision_notes"),
-                reusable_principle=_optional_string(parsed, "reusable_principle")
-                or str(knowledge_deposit_value.get("reusable_principle_zh") or ""),
-                confidence_reason=_optional_string(parsed, "confidence_reason")
-                or "Thought Agent returned valid structured content.",
-                needs_review=bool(parsed.get("needs_review", False)),
-                generation_meta={
-                    "provider": "ollama",
-                    "model": self.model,
-                    "fallback_used": False,
-                    "reason": "ollama thought agent",
-                },
-            )
-        except Exception as exc:
-            log_ollama_failure("thought", error=exc)
-            raise_if_ollama_strict("thought", exc)
-            fallback = self.fallback_agent.analyze(thought_input)
-            if _thought_result_has_generated_content(fallback):
+        import time
+        from urllib.error import HTTPError
+
+        last_exception = None
+        for attempt in range(3):
+            try:
+                with trace_ollama("thought", self.model, payload["messages"], payload["options"]) as trace_ctx:
+                    req = request.Request(
+                        url,
+                        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with request.urlopen(req, timeout=self.timeout_seconds) as response:
+                        response_payload = json.loads(response.read().decode("utf-8"))
+                    content = _extract_ollama_content(response_payload)
+                    if trace_ctx:
+                        trace_ctx.output = content
+                        trace_ctx.metadata = {"response_chars": len(content)}
+                log_ollama_success("thought", response_chars=len(content))
+                parsed = _parse_json_object(content)
+                knowledge_deposit_value = sanitize_knowledge_deposit_value(parsed.get("knowledge_deposit_value"))
                 return ThoughtResult(
-                    resonance_reason_zh=fallback.resonance_reason_zh,
-                    five_dimension_judgment=fallback.five_dimension_judgment,
-                    next_actions=fallback.next_actions,
-                    knowledge_deposit_value=fallback.knowledge_deposit_value,
-                    product_implication_zh=fallback.product_implication_zh,
-                    technical_implication_zh=fallback.technical_implication_zh,
-                    startup_implication_zh=fallback.startup_implication_zh,
-                    pattern_tags=fallback.pattern_tags,
-                    decision_notes=fallback.decision_notes,
-                    reusable_principle=fallback.reusable_principle,
-                    confidence_reason=(
-                        "Ollama Thought Agent 不可用或返回无效 JSON，已使用本地规则生成待复核 AI-ROS 草稿。"
-                        f"原因：{exc}. {fallback.confidence_reason}"
-                    ),
-                    needs_review=True,
+                    resonance_reason_zh=_optional_string(parsed, "resonance_reason_zh"),
+                    five_dimension_judgment=sanitize_five_dimension_judgment(parsed.get("five_dimension_judgment")),
+                    next_actions=sanitize_next_actions(parsed.get("next_actions")),
+                    essence_analysis=sanitize_essence_analysis(parsed.get("essence_analysis")),
+                    knowledge_deposit_value=knowledge_deposit_value,
+                    product_implication_zh=_optional_string(parsed, "product_implication_zh"),
+                    technical_implication_zh=_optional_string(parsed, "technical_implication_zh"),
+                    startup_implication_zh=_optional_string(parsed, "startup_implication_zh"),
+                    pattern_tags=sanitize_pattern_tags(parsed.get("pattern_tags"))
+                    or sanitize_pattern_tags(knowledge_deposit_value.get("pattern_tags")),
+                    decision_notes=_optional_string(parsed, "decision_notes"),
+                    reusable_principle=_optional_string(parsed, "reusable_principle")
+                    or str(knowledge_deposit_value.get("reusable_principle_zh") or ""),
+                    confidence_reason=_optional_string(parsed, "confidence_reason")
+                    or "Thought Agent returned valid structured content.",
+                    needs_review=bool(parsed.get("needs_review", False)),
                     generation_meta={
-                        "provider": "local",
-                        "model": "",
-                        "fallback_used": True,
-                        "requested_provider": "ollama",
-                        "requested_model": self.model,
-                        "reason": str(exc),
+                        "provider": "ollama",
+                        "model": self.model,
+                        "fallback_used": False,
+                        "reason": "ollama thought agent",
                     },
                 )
-            return not_generated_result(f"Ollama Thought Agent 不可用或返回无效 JSON，未生成 AI-ROS 字段。原因：{exc}")
+            except HTTPError as err:
+                last_exception = err
+                if err.code == 429 and attempt < 2:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                break
+            except Exception as exc:
+                last_exception = exc
+                break
+
+        log_ollama_failure("thought", error=last_exception or Exception("Ollama thought agent failed"))
+        raise_if_ollama_strict("thought", last_exception or Exception("Ollama thought agent failed"))
+        fallback = self.fallback_agent.analyze(thought_input)
+        if _thought_result_has_generated_content(fallback):
+            return ThoughtResult(
+                resonance_reason_zh=fallback.resonance_reason_zh,
+                five_dimension_judgment=fallback.five_dimension_judgment,
+                next_actions=fallback.next_actions,
+                essence_analysis=fallback.essence_analysis,
+                knowledge_deposit_value=fallback.knowledge_deposit_value,
+                product_implication_zh=fallback.product_implication_zh,
+                technical_implication_zh=fallback.technical_implication_zh,
+                startup_implication_zh=fallback.startup_implication_zh,
+                pattern_tags=fallback.pattern_tags,
+                decision_notes=fallback.decision_notes,
+                reusable_principle=fallback.reusable_principle,
+                confidence_reason=(
+                    "Ollama Thought Agent 不可用或返回无效 JSON，已使用本地规则生成待复核 AI-ROS 草稿。"
+                    f"原因：{last_exception}. {fallback.confidence_reason}"
+                ),
+                needs_review=True,
+                generation_meta={
+                    "provider": "local",
+                    "model": "",
+                    "fallback_used": True,
+                    "requested_provider": "ollama",
+                    "requested_model": self.model,
+                    "reason": str(last_exception),
+                },
+            )
+        return not_generated_result(f"Ollama Thought Agent 不可用或返回无效 JSON。原因：{last_exception}")
 
 
 def get_thought_agent() -> ThoughtAgent:
@@ -312,6 +355,7 @@ def not_generated_result(reason: str) -> ThoughtResult:
         resonance_reason_zh="",
         five_dimension_judgment={},
         next_actions=[],
+        essence_analysis={},
         knowledge_deposit_value={},
         product_implication_zh="",
         technical_implication_zh="",
@@ -335,6 +379,7 @@ def _thought_result_has_generated_content(result: ThoughtResult) -> bool:
         result.resonance_reason_zh
         or result.five_dimension_judgment
         or result.next_actions
+        or result.essence_analysis
         or result.knowledge_deposit_value
         or result.product_implication_zh
         or result.technical_implication_zh
@@ -404,6 +449,30 @@ def build_local_five_dimension_judgment(
     }
 
 
+def _score_from_dimension_judgment(judgment_zh: str) -> float | None:
+    if not judgment_zh:
+        return None
+    if any(keyword in judgment_zh for keyword in ["低", "证据不足", "暂不"]):
+        return 0.35
+    if "观察价值" in judgment_zh:
+        return 0.55
+    if "中等" in judgment_zh:
+        return 0.62
+    if any(keyword in judgment_zh for keyword in ["中高", "较高"]):
+        return 0.78
+    if any(keyword in judgment_zh for keyword in ["高相关", "高价值", "高参考"]):
+        return 0.9
+    return None
+
+
+def _calibrate_dimension_score(score: float, judgment_zh: str) -> float:
+    if score >= 0.99:
+        semantic_score = _score_from_dimension_judgment(judgment_zh)
+        if semantic_score is not None:
+            return semantic_score
+    return round(max(0.0, min(score, 0.95)), 2)
+
+
 def sanitize_five_dimension_judgment(value: object) -> dict[str, dict[str, object]]:
     if not isinstance(value, dict):
         return {}
@@ -415,9 +484,10 @@ def sanitize_five_dimension_judgment(value: object) -> dict[str, dict[str, objec
         score = raw_dimension.get("score")
         if not isinstance(score, (int, float)):
             return {}
+        judgment_zh = _string_or_empty(raw_dimension.get("judgment_zh"))
         dimensions[key] = {
-            "score": round(max(0.0, min(float(score), 1.0)), 2),
-            "judgment_zh": _string_or_empty(raw_dimension.get("judgment_zh")),
+            "score": _calibrate_dimension_score(float(score), judgment_zh),
+            "judgment_zh": judgment_zh,
             "reason_zh": _string_or_empty(raw_dimension.get("reason_zh")),
             "evidence_anchor": _string_or_empty(raw_dimension.get("evidence_anchor")),
         }
@@ -494,7 +564,9 @@ def _technical_implication(title_anchor: str, pattern_tags: list[str]) -> str:
     return f"技术启发：围绕「{title_anchor}」应先抽取稳定模式，再决定是否进入架构、工具或知识库沉淀。"
 
 
-def _has_thin_evidence(thought_input: ThoughtInput, evidence: str) -> bool:
+def _has_thin_evidence(thought_input: ThoughtInput, evidence: str, force: bool = False) -> bool:
+    if force:
+        return False
     return (
         _word_count(evidence) < 28
         or len(thought_input.evidence_excerpt.strip()) < 60
@@ -507,7 +579,9 @@ def _compact(text: str) -> str:
 
 
 def _word_count(text: str) -> int:
-    return len(re.findall(r"\b[\w'-]+\b", text))
+    cjk_count = len(re.findall(r"[\u4e00-\u9fff]", text))
+    latin_words = len(re.findall(r"\b[a-zA-Z0-9'-]+\b", text))
+    return latin_words + cjk_count
 
 
 def _title_anchor(title: str) -> str:
@@ -558,4 +632,3 @@ def _required_string(payload: dict[str, object], key: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"Thought Agent response missing non-empty string field: {key}")
     return value.strip()
-

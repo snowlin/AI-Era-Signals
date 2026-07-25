@@ -29,6 +29,7 @@ HIGH_RELIABILITY_MARKERS = [
     "techcrunch.com",
     "time.com",
     "businessinsider.com",
+    "github.com",
 ]
 
 LOW_RELIABILITY_MARKERS = [
@@ -57,7 +58,21 @@ ENTERTAINMENT_PATTERNS = [
     "celebrity",
 ]
 
-AI_TERMS = ["ai", "a.i.", "artificial intelligence", "agi", "machine learning", "llm", "gpt"]
+AI_TERMS = [
+    "ai",
+    "a.i.",
+    "artificial intelligence",
+    "agi",
+    "machine learning",
+    "llm",
+    "gpt",
+    "agent",
+    "agents",
+    "rag",
+    "webgpu",
+    "wasm",
+    "copilot",
+]
 UTILITY_TERMS = [
     "career",
     "job",
@@ -74,6 +89,43 @@ UTILITY_TERMS = [
     "workplace",
     "employee",
     "employees",
+    "startup",
+    "agent",
+    "workflow",
+    "architecture",
+    "prompt",
+    "tool",
+    "product",
+    "guide",
+    "pattern",
+    "engineering",
+    "framework",
+    "sdk",
+    "github",
+    "eval",
+    "evals",
+    "guardrails",
+]
+
+
+INSPIRATIONAL_TERMS = [
+    "show hn",
+    "how to",
+    "tutorial",
+    "guide",
+    "step by step",
+    "best practice",
+    "best practices",
+    "lessons learned",
+    "design pattern",
+    "architecture",
+    "workflow",
+    "implementation",
+    "boilerplate",
+    "template",
+    "frontend",
+    "typescript",
+    "ui",
 ]
 
 
@@ -86,7 +138,9 @@ def assess_item_quality(
     text = _normalize(f"{title} {raw_text}")
     reliability = source_reliability(source_url, title)
 
-    if not _contains_person_name(text, person.name):
+    is_community = person.slug in {"ai-community", "community"} or person.tier == "community"
+
+    if not is_community and not _contains_person_name(text, person.name):
         return QualityDecision(False, 0.0, reliability, "未出现人物姓名，避免错误归因。", False)
 
     low_value_reason = low_value_reason_for(title, raw_text)
@@ -102,6 +156,12 @@ def assess_item_quality(
 
     score = 0.45
     reasons = ["包含人物姓名", "包含 AI 信号", "包含工作/学习/职业成长信号"]
+
+    has_inspiration = any(term in text for term in INSPIRATIONAL_TERMS)
+    if has_inspiration:
+        score += 0.15
+        reasons.append("包含创意点子或实践步骤信号")
+
     if reliability == "high":
         score += 0.32
         reasons.append("来源可靠性高")

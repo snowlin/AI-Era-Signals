@@ -42,3 +42,5 @@ def test_viewpoint_card_supports_page_specific_variants():
     assert "renderSignalSummaryCard" in source
     assert "renderAiRosKnowledgeCard" in source
     assert "AI-ROS 知识沉淀" in source
+    assert "本质分析" in source
+    assert "timeless_conclusion_zh" in source

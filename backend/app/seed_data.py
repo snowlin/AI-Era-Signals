@@ -148,6 +148,14 @@ CURATED_PEOPLE = [
         "key_figure",
         "https://economics.mit.edu/people/faculty/david-h-autor",
     ),
+    (
+        "AI Community & GitHub",
+        "ai-community",
+        "Open Source & Industry",
+        "Community Signals",
+        "community",
+        "https://github.com/trending",
+    ),
 ]
 
 

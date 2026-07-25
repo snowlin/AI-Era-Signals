@@ -114,6 +114,8 @@ Avoid complex web scrapers or high-risk APIs in the first version.
 
 * Manual URL submissions.
 
+* Research validation feeds such as selected journal RSS feeds from Wiley Online Library. These should be used to validate and enrich long-term AI-ROS knowledge, not as high-frequency people-opinion feeds. Do not crawl Wiley article pages, full text, or PDFs unless a proper TDM/API authorization is configured.
+
 
 
 ---
@@ -338,6 +340,10 @@ For the product to serve the broader AI-ROS direction, each generated insight mu
 
 
 
+
+
+
+
 <!-- ai-development:start PROJECT.md -->
 # PROJECT
 
@@ -468,11 +474,33 @@ For the product to serve the broader AI-ROS direction, each generated insight mu
 
 待补充。
 
+### UI Draft First
+
+| 项目 | 内容 |
+| --- | --- |
+| 是否需要先出 UI 草图 | 待补充 |
+| 前置 Gate 状态 | Idea / Product / System / 待补充 |
+| MVP 闭环 | 待补充 |
+| 核心用户动作 | 待补充 |
+| 系统数据流是否已确认 | 待补充 |
+| 草图形式 | 线框图 / 低保真 UI 图 / ASCII 布局 / Mermaid 流程 / 可预览原型 / 待补充 |
+| 草图位置 | 待补充 |
+| 用户确认状态 | 未确认 |
+| 跳过原因 | 待补充 |
+
 ### 目标用户
 
 待补充。
 
 ### 核心用户动作
+
+待补充。
+
+### 页面区域
+
+待补充。
+
+### 主要组件
 
 待补充。
 
@@ -766,6 +794,18 @@ For the product to serve the broader AI-ROS direction, each generated insight mu
 | Green 验证命令 | 待补充 |
 | 跳过 TDD 的原因 | 待补充 |
 
+### AI-XP 短反馈循环
+
+| 项目 | 内容 |
+| --- | --- |
+| 当前闭环 | 待补充 |
+| 验证命令 | 待补充 |
+| 是否进行小重构 | 待补充 |
+| 小重构目标 | 待补充 |
+| 二次验证结果 | 待补充 |
+| 本次学习点 | 待补充 |
+| 黑盒风险 | 待补充 |
+
 ### 回滚方式
 
 待补充。
@@ -797,6 +837,14 @@ For the product to serve the broader AI-ROS direction, each generated insight mu
 待补充。
 
 ## Verification
+
+### 验证预算
+
+| 项目 | 内容 |
+| --- | --- |
+| 预算级别 | Light / Targeted / Full / 待补充 |
+| 选择原因 | 待补充 |
+| 风险匹配说明 | 待补充 |
 
 ### 验证命令
 
@@ -874,6 +922,7 @@ For the product to serve the broader AI-ROS direction, each generated insight mu
 | Cost | 未确认 | 待补充 |
 | Compatibility | 未确认 | 待补充 |
 | TDD | 未确认 | 待补充 |
+| AI-XP Feedback | 未确认 | 待补充 |
 | Documentation | 未确认 | 待补充 |
 | Verification | 激活 | 默认激活，用于交付前验证 |
 | Release / Rollback | 未确认 | 待补充 |
@@ -891,6 +940,7 @@ For the product to serve the broader AI-ROS direction, each generated insight mu
 | Cost Gate | 未确认 | 待补充 |
 | Compatibility Gate | 未确认 | 待补充 |
 | TDD Gate | 未确认 | 待补充 |
+| AI-XP Feedback Gate | 未确认 | 待补充 |
 | Documentation Gate | 未确认 | 待补充 |
 | Verification Gate | 未确认 | 待补充 |
 | Release / Rollback Gate | 未确认 | 待补充 |

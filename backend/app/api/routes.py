@@ -20,8 +20,8 @@ from app.schemas import (
     ViewpointCardResponse,
 )
 from app.services.idea_review import IdeaReviewInput, review_idea
-from app.services.ingestion import ManualRawItemInput, ingest_manual_raw_item
-from app.services.review import list_pending_review_cards, review_viewpoint_card
+from app.services.ingestion import ManualRawItemInput, ingest_manual_raw_item, regenerate_viewpoint_card_ai_fields
+from app.services.review import dedupe_cards_by_source_url, list_pending_review_cards, review_viewpoint_card
 
 router = APIRouter()
 
@@ -37,6 +37,14 @@ def list_people(db: Session = Depends(get_db)) -> list[Person]:
 
 
 QuoteTypeFilter = Literal["direct_quote", "paraphrase", "media_summary", "uncertain"]
+SignalKindFilter = Literal[
+    "person_viewpoint",
+    "research_validation",
+    "community_signal",
+    "media_interpretation",
+    "policy_context",
+    "official_statement",
+]
 
 
 @router.get("/viewpoints", response_model=list[ViewpointCardResponse])
@@ -44,13 +52,17 @@ def list_viewpoints(
     q: str | None = Query(default=None, min_length=1),
     person_id: int | None = None,
     quote_type: QuoteTypeFilter | None = None,
+    signal_kind: SignalKindFilter | None = None,
     created_from: datetime | None = None,
     created_to: datetime | None = None,
     db: Session = Depends(get_db),
 ) -> list[ViewpointCard]:
     statement = (
         select(ViewpointCard)
-        .options(joinedload(ViewpointCard.person), joinedload(ViewpointCard.raw_item))
+        .options(
+            joinedload(ViewpointCard.person),
+            joinedload(ViewpointCard.raw_item).joinedload(RawItem.source),
+        )
         .where(ViewpointCard.review_status == "approved")
     )
     if q:
@@ -72,12 +84,14 @@ def list_viewpoints(
         statement = statement.where(ViewpointCard.person_id == person_id)
     if quote_type is not None:
         statement = statement.where(ViewpointCard.quote_type == quote_type)
+    if signal_kind is not None:
+        statement = statement.where(ViewpointCard.signal_kind == signal_kind)
     if created_from is not None:
         statement = statement.where(ViewpointCard.created_at >= created_from)
     if created_to is not None:
         statement = statement.where(ViewpointCard.created_at < created_to)
 
-    return list(db.scalars(statement.order_by(ViewpointCard.created_at.desc())))
+    return dedupe_cards_by_source_url(list(db.scalars(statement.order_by(ViewpointCard.created_at.desc()))))
 
 
 @router.get("/review-queue", response_model=list[ViewpointCardResponse])
@@ -114,6 +128,18 @@ def review_viewpoint(
         card = review_viewpoint_card(db, viewpoint_id, payload.review_status, payload.review_note)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return ReviewResponse(viewpoint_card=card)
+
+
+@router.post("/viewpoints/{viewpoint_id}/regenerate", response_model=ReviewResponse)
+def regenerate_viewpoint_fields(
+    viewpoint_id: int,
+    db: Session = Depends(get_db),
+) -> ReviewResponse:
+    try:
+        card = regenerate_viewpoint_card_ai_fields(db, viewpoint_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     return ReviewResponse(viewpoint_card=card)
 
 

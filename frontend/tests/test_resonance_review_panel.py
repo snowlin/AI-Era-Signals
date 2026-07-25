@@ -34,8 +34,11 @@ def test_resonance_review_panel_surfaces_personal_decision_context() -> None:
     assert "No resonance generated yet" in source
     assert "card.resonance_reason_zh" in source
     assert "card.five_dimension_judgment" in source
+    assert "dimensionOrder.map" in source
+    assert ".slice(0, 3)" not in source
     assert "dimension.judgment_zh" in source
     assert "dimension.reason_zh" in source
+    assert "formatDimensionScore" in source
     assert 'className="dimension-review-list"' in source
     assert 'className="dimension-review-item"' in source
     assert "card.next_actions" in source
@@ -50,7 +53,7 @@ def test_review_actions_use_personal_ai_ros_language() -> None:
     assert "Approve signal" in source
     assert "Approving..." in source
     assert "Save to AI-ROS" not in source
-    assert "Needs source check" in source
+    assert "Keep for source check" in source
     assert "Skip" in source
     assert "Skipping..." in source
     assert "Reject</button>" not in source
@@ -65,9 +68,11 @@ def test_resonance_review_panel_has_dedicated_styles() -> None:
     assert ".review-judgment-section" in source
     assert ".resonance-review-panel" in source
     assert ".resonance-summary-strip" in source
+    assert "grid-template-columns: repeat(auto-fit, minmax(260px, 1fr))" in source
     assert ".dimension-review-list" in source
-    assert ".dimension-review-item" in source
+    assert ".resonance-summary-strip .dimension-review-item" in source
     assert ".dimension-review-heading" in source
+    assert "justify-content: normal" in source
     assert "grid-template-columns: minmax(0, 1fr) auto" in source
     assert "overflow-wrap: normal" in source
     assert ".resonance-risk-list" in source
