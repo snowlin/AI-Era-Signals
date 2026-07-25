@@ -145,3 +145,45 @@ class IdeaReviewResponse(BaseModel):
     generation_meta: dict[str, object]
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class UserRegisterRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=6, max_length=100)
+    display_name: str = Field(default="", max_length=120)
+
+
+class UserLoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=1, max_length=100)
+
+
+class UserUpdateKeyRequest(BaseModel):
+    custom_api_key: str = Field(max_length=500)
+
+
+class UserResponse(BaseModel):
+    id: int
+    email: str
+    display_name: str
+    plan: str
+    custom_api_key_set: bool
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserResponse
+
+
+class UserQuotaStatusResponse(BaseModel):
+    plan_name: str
+    monthly_ai_quota: int
+    used_ai_quota: int
+    remaining_ai_quota: int
+    can_use_byok: bool
+    is_exceeded: bool
+

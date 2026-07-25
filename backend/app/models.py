@@ -115,3 +115,72 @@ class ViewpointCard(TimestampMixin, Base):
         if not self.raw_item or not self.raw_item.source:
             return "unknown"
         return self.raw_item.source.source_type
+
+
+class Plan(TimestampMixin, Base):
+    __tablename__ = "plans"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(60), nullable=False, unique=True, index=True)
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    monthly_ai_quota: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    monthly_idea_review_quota: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    max_saved_cards: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    can_use_byok: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    can_export_report: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    users: Mapped[list["User"]] = relationship(back_populates="plan_rel")
+
+
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    email: Mapped[str] = mapped_column(String(200), nullable=False, unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(256), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    plan: Mapped[str] = mapped_column(String(40), nullable=False, default="free")
+    plan_id: Mapped[int | None] = mapped_column(ForeignKey("plans.id"), nullable=True)
+    custom_api_key: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+
+    plan_rel: Mapped[Plan | None] = relationship(back_populates="users")
+    usage_events: Mapped[list["UsageEvent"]] = relationship(back_populates="user")
+    saved_cards: Mapped[list["UserSavedCard"]] = relationship(back_populates="user")
+    review_actions: Mapped[list["ReviewAction"]] = relationship(back_populates="user")
+
+
+class UsageEvent(TimestampMixin, Base):
+    __tablename__ = "usage_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    client_ip: Mapped[str] = mapped_column(String(60), nullable=False, default="")
+    feature: Mapped[str] = mapped_column(String(80), nullable=False)
+    model_provider: Mapped[str] = mapped_column(String(80), nullable=False, default="ollama")
+    estimated_cost: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+
+    user: Mapped[User | None] = relationship(back_populates="usage_events")
+
+
+class UserSavedCard(TimestampMixin, Base):
+    __tablename__ = "user_saved_cards"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    viewpoint_card_id: Mapped[int] = mapped_column(ForeignKey("viewpoint_cards.id"), nullable=False, index=True)
+    user_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+    user: Mapped[User] = relationship(back_populates="saved_cards")
+
+
+class ReviewAction(TimestampMixin, Base):
+    __tablename__ = "review_actions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    viewpoint_card_id: Mapped[int] = mapped_column(ForeignKey("viewpoint_cards.id"), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+    user: Mapped[User] = relationship(back_populates="review_actions")
+

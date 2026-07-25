@@ -10,7 +10,17 @@ def test_models_create_expected_tables() -> None:
     Base.metadata.create_all(bind=engine)
 
     table_names = set(inspect(engine).get_table_names())
-    assert table_names == {"people", "sources", "raw_items", "viewpoint_cards"}
+    assert table_names == {
+        "people",
+        "sources",
+        "raw_items",
+        "viewpoint_cards",
+        "plans",
+        "users",
+        "usage_events",
+        "user_saved_cards",
+        "review_actions",
+    }
 
     viewpoint_columns = {column["name"] for column in inspect(engine).get_columns("viewpoint_cards")}
     assert {
