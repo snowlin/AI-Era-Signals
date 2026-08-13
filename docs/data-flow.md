@@ -200,9 +200,52 @@ People 页面路径：
 
 ---
 
-## 5. Review 页面数据流
+## 5. 账号邮箱验证与密码重置数据流
 
-Review 页面路径：
+### 注册验证流
+
+```text
+用户提交注册表单
+-> POST /auth/register
+-> register_pending_user()
+-> 创建 users.email_verified=false / account_status=pending_verification
+-> 创建 email_auth_tokens(purpose=email_verification, token_hash, expires_at)
+-> EmailService 发送验证邮件，开发模式返回 dev_verification_url
+-> 用户点击 /auth/verify-email?token=...
+-> POST /auth/verify-email
+-> verify_email_token()
+-> 标记 token.used_at
+-> users.email_verified=true / account_status=active
+-> 返回登录 token
+```
+
+### 忘记密码流
+
+```text
+用户提交注册邮箱
+-> POST /auth/password-reset/request
+-> request_password_reset()
+-> 如果邮箱已注册且已验证，创建 password_reset token
+-> EmailService 发送重置邮件，开发模式返回 dev_reset_url
+-> 前端始终展示统一提示，避免泄露邮箱是否存在
+-> 用户打开 /auth/reset-password?token=...
+-> POST /auth/password-reset/confirm
+-> reset_password_with_token()
+-> 更新 password_hash
+-> 标记 token.used_at
+```
+
+边界：
+
+- 数据库只保存 token hash，不保存明文 token。
+- 未验证账号不能通过 `/auth/login`。
+- 开发模式链接只用于本地测试；生产环境必须配置真实邮件服务。
+
+---
+
+## 6. 个人候选信号收件箱数据流
+
+个人候选信号收件箱路径：
 
 ```text
 /review
@@ -211,77 +254,90 @@ Review 页面路径：
 相关文件：
 
 - `frontend/src/app/review/page.tsx`
-- `frontend/src/components/ReviewActions.tsx`
+- `frontend/src/components/ReviewQueueClient.tsx`
+- `frontend/src/components/PersonalKnowledgeActions.tsx`
+- `frontend/src/components/ResonanceReviewPanel.tsx`
 - `frontend/src/components/DataSourceStatus.tsx`
 - `frontend/src/components/ViewpointCard.tsx`
 - `frontend/src/lib/api.ts`
 - `backend/app/api/routes.py`
-- `backend/app/services/review.py`
+- `backend/app/services/saved_cards.py`
 
-### 当前 Review 队列读取
+### 候选队列读取
 
 ```text
-用户点击 Review
+登录用户点击候选信号收件箱
 -> frontend/src/app/review/page.tsx
--> getReviewQueueWithMeta()
+-> ReviewQueueClient 读取 localStorage token
+-> getReviewQueueWithMeta(token)
 -> frontend/src/lib/api.ts
--> GET /review-queue
+-> GET /review-queue?token=...
 -> backend/app/api/routes.py
--> list_pending_review_cards(db)
--> 查询 review_status=pending 的 ViewpointCard
+-> _require_current_user
+-> list_user_candidate_cards(db, user)
+-> 查询 review_status=pending 且当前用户尚未保存的 ViewpointCard
 -> 返回 ViewpointCardResponse[]
 -> attachPeople()
 -> DataSourceStatus 写入 backend/source meta 到前端 UI Store
 -> ViewpointCard
--> ReviewActions
--> UI 展示待审核卡片
+-> ResonanceReviewPanel
+-> PersonalKnowledgeActions
+-> UI 展示可保存到个人知识库的候选卡片
 ```
 
-### Review 审核写入流
+### 个人保存写入流
 
-后端审核 API：
+后端个人保存 API：
 
 ```text
-POST /viewpoints/{viewpoint_id}/review
+POST /user/saved-cards
 ```
-
-当前前端已经通过 Server Action 接入：
 
 ```text
-用户点击 Approve / Reject
--> ReviewActions 设置按钮 loading
--> Store.reviewSubmittingIds 加入 card id
--> reviewAction(previousState, formData)
--> reviewViewpointCard(viewpointId, reviewStatus)
--> POST /viewpoints/{viewpoint_id}/review
--> review_viewpoint_card()
--> 更新 ViewpointCard.review_status
--> human_reviewed = true
--> revalidatePath("/review")
--> revalidatePath("/")
--> revalidatePath("/reports/daily")
--> approved 卡片进入 Signals / Daily
--> rejected 卡片不再进入主展示
+用户选择个人归类并填写共鸣原因
+-> PersonalKnowledgeActions
+-> saveViewpointCard(token, payload)
+-> POST /user/saved-cards?token=...
+-> 后端 _require_current_user
+-> save_viewpoint_card_for_user()
+-> 写入 user_saved_cards
+-> 前端从个人候选列表移除已保存卡片
 ```
+
+### AI 重新分析流
+
+```text
+用户点击 AI 重新分析
+-> PersonalKnowledgeActions 打开提示词弹窗
+-> 用户可直接确认，也可输入希望重点分析的角度
+-> regenerateViewpointCard(card.id, analysisPrompt, token)
+-> POST /viewpoints/{viewpoint_id}/regenerate?token=...
+-> 后端记录 1 次共享 AI 分析额度（与 Idea 对比共用 monthly_ai_quota）
+-> regenerate_viewpoint_card_ai_fields(..., analysis_prompt)
+-> Thought Agent 在原文证据约束下按用户提示词重新分析
+-> 返回更新后的 ViewpointCard
+-> ReviewQueueClient 更新当前卡片展示，UserNav 刷新额度显示
+```
+
+边界：`analysis_prompt` 只代表用户希望关注的分析角度，不能替代来源事实；模型输出仍必须绑定 `raw_text`、`evidence_excerpt` 和来源链接。
 
 失败流：
 
 ```text
-POST 失败
--> reviewAction 返回 error state
--> ReviewActions 显示 role="alert" 错误提示
--> Store.reviewError 记录错误文本
--> Store.reviewSubmittingIds 移除 card id
+未登录或保存失败
+-> ReviewQueueClient / PersonalKnowledgeActions 展示错误或登录提示
+-> 后端不写入 user_saved_cards
 ```
 
 边界：
 
-- loading/error 是前端 UI 状态。
-- 后端仍然是审核状态的唯一真实来源。
+- `/review` 不是全站审核页，普通用户不能通过或拒绝全站信号。
+- `/review` 也不是全量候选池；它只展示当前用户尚未保存到个人知识库的候选信号。
+- 全站审核状态的写入路径在 `/admin/review`，详见第 16.4 节。
 
 ---
 
-## 6. Daily Report 页面数据流
+## 7. Daily Report 页面数据流
 
 Daily 页面路径：
 
@@ -319,7 +375,7 @@ Daily 页面路径：
 
 ---
 
-## 7. 手动录入数据流
+## 8. 手动录入数据流
 
 相关入口：
 
@@ -385,7 +441,7 @@ apply_extraction_result()
 
 ---
 
-## 8. RSS 抓取数据流
+## 9. RSS 抓取数据流
 
 相关入口：
 
@@ -438,7 +494,7 @@ apply_extraction_result()
 
 ---
 
-## 9. Pending RawItem 处理数据流
+## 10. Pending RawItem 处理数据流
 
 相关入口：
 
@@ -488,7 +544,7 @@ apply_extraction_result()
 
 ---
 
-## 10. 已有卡片刷新数据流
+## 11. 已有卡片刷新数据流
 
 相关入口：
 
@@ -545,7 +601,7 @@ apply_extraction_result()
 
 ---
 
-## 11. Markdown Daily Report 数据流
+## 12. Markdown Daily Report 数据流
 
 相关入口：
 
@@ -576,7 +632,7 @@ apply_extraction_result()
 
 ---
 
-## 12. 核心数据模型流向
+## 13. 核心数据模型流向
 
 ### Person
 
@@ -646,7 +702,7 @@ RawItem
 
 ---
 
-## 13. 前端 fallback 数据流
+## 14. 前端 fallback 数据流
 
 相关文件：
 
@@ -676,7 +732,7 @@ RawItem
 
 ---
 
-## 14. 当前缺失或薄弱的数据流
+## 15. 当前缺失或薄弱的数据流
 
 ### 1. Review 写入错误提示还比较薄
 
@@ -788,7 +844,99 @@ requested_model = 原计划使用的模型
 
 ---
 
-## 15. 推荐阅读顺序
+## 16. 管理员后台数据流需求
+
+管理员后台第一版以只读观察流为主，同时允许安全账号协助和全站候选信号审核。账号协助只能触发系统邮件，不允许管理员直接设置用户密码。
+
+### 16.1 总览数据流
+
+```text
+管理员访问 /admin
+-> 前端读取本地登录 token
+-> GET /admin/overview?token=...
+-> 后端 _require_admin_user 校验角色
+-> 聚合 users / usage_events / user_saved_cards / viewpoint_cards
+-> 返回总用户数、7 日活跃、AI 调用次数、保存卡片数、待处理候选信号数
+-> /admin 展示只读指标
+```
+
+### 16.2 用户列表数据流
+
+```text
+管理员选择用户列表
+-> GET /admin/users?token=...
+-> 后端按用户聚合 usage_events 和 user_saved_cards
+-> 返回邮箱、昵称、套餐、注册时间、最近活跃、邮箱验证状态、AI 使用次数、保存卡片数、是否绑定个人 Key
+-> 前端表格展示
+```
+
+用户列表不得返回：
+
+- `password_hash`
+- 完整 `custom_api_key`
+- 其他用户的私人笔记全文，除非进入明确的用户详情只读视图并有权限说明
+
+### 16.3 管理员账号协助数据流
+
+```text
+管理员在 /admin 用户列表点击账号协助
+-> adminResendVerificationEmail() 或 adminSendPasswordResetEmail()
+-> POST /admin/users/{user_id}/resend-verification-email?token=...
+   或 POST /admin/users/{user_id}/password-reset-email?token=...
+-> 后端 _require_admin_user 校验角色
+-> 查询目标 user
+-> 创建一次性 email_auth_tokens token_hash
+-> EmailService 发送邮箱验证或密码重置邮件
+-> 前端展示发送结果
+```
+
+边界：
+
+- 生产模式不返回明文 token 或重置链接，只通过邮件发送。
+- 开发模式可以返回 `dev_verification_url` 或 `dev_reset_url`，用于本地测试。
+- 管理员不能直接设置用户密码，不能查看 `password_hash`，不能查看完整个人 API Key。
+
+### 16.4 用户详情数据流
+
+```text
+管理员打开用户详情
+-> GET /admin/users/{user_id}?token=...
+-> 后端校验 admin
+-> 查询目标 user
+-> 聚合 quota / usage_events / user_saved_cards / review_actions
+-> 返回只读详情
+-> 前端展示用户活跃度、额度使用、知识库保存和候选信号处理摘要
+```
+
+第一版不允许从用户详情执行删除用户、封禁用户、修改套餐、清空知识库等写操作。
+
+### 16.5 后台审核数据流
+
+```text
+管理员访问 /admin/review
+-> 前端读取本地登录 token
+-> GET /user/me?token=...
+-> 前端确认 is_admin
+-> GET /admin/review-queue?token=...&review_status=pending
+-> 后端 _require_admin_user 校验角色
+-> 查询 viewpoint_cards + raw_items + sources + people
+-> 返回候选信号、证据摘录、来源链接、AI 判断和审核状态
+-> 管理员打开来源核对
+-> POST /viewpoints/{viewpoint_id}/review?token=...
+-> 后端更新 review_status / human_reviewed / review_note
+-> 写入 review_actions
+-> 前端从当前审核列表移除已处理卡片
+```
+
+普通用户路径和后台审核路径必须分开：
+
+- `/review`：个人候选信号收件箱，只展示当前用户尚未保存的候选信号，只允许保存到个人知识库。
+- `/admin/review`：全站候选信号审核，只允许管理员访问。
+- `/viewpoints/{viewpoint_id}/review`：全站状态写入接口，必须 admin-only。
+
+---
+
+## 17. 推荐阅读顺序
 
 如果要理解整个数据流，建议按下面顺序读代码：
 
@@ -807,7 +955,7 @@ requested_model = 原计划使用的模型
 
 ---
 
-## 16. 一句话总结
+## 18. 一句话总结
 
 当前项目的主数据流是：
 
@@ -823,6 +971,59 @@ requested_model = 原计划使用的模型
 ```
 
 前端现在更像是数据库内容的阅读和筛选界面；真正的数据生产、筛选、AI 解读和审核状态管理，主要发生在后端 service 和 SQLite 数据库里。
+
+---
+
+## 19. Source Discovery 与 Topic Workspace 目标流
+
+未来新增 Threads、GitHub、YouTube、Blog、Reddit、Paper、Podcast 等抓取源时，不再要求用户先提供完整白名单。系统应从主题出发，先发现候选来源，再进入观察和抓取。
+
+通用来源发现流：
+
+```text
+用户配置主题方向
+-> SeedTopic
+-> DiscoveryQuery
+-> CandidateItem
+-> CandidateSource
+-> SourceQualityScore
+-> WatchSource
+-> ScheduledIngestion
+-> RawItem
+-> 质量过滤
+-> 主题化 AI 抽取
+-> ViewpointCard / ThoughtCard
+-> 候选信号收件箱
+-> 用户保存到个人知识库
+```
+
+新增主题时，不应重建整套系统，而是新增 `TopicWorkspace` 配置：
+
+```text
+TopicWorkspace
+-> seed_topics
+-> source discovery rules
+-> extraction prompt
+-> judgment dimensions
+-> card template
+-> risk / Never Fake rules
+```
+
+当前 `AI Era Signals` 是第一个 workspace。未来健康、产品研究、投资研究、教育、行业趋势等主题应复用：
+
+- 用户体系
+- 来源发现
+- 原始内容保存
+- AI 抽取
+- 候选信号收件箱
+- 个人知识库
+- 每日简报
+- 后台管理与审核
+
+边界：第一阶段只记录这个目标流，不立即重构为完整多 workspace 系统。后续新增来源时应优先采用 `source_discovery`、`seed_topics`、`candidate_sources`、`watch_sources` 等通用命名。
+
+
+
 
 
 

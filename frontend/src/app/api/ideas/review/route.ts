@@ -14,8 +14,10 @@ function errorMessageFromPayload(payload: BackendError): string {
 
 export async function POST(request: Request) {
   try {
+    const token = new URL(request.url).searchParams.get("token") ?? "";
     const payload = await request.json();
-    const response = await fetch(`${BACKEND_API_BASE_URL}/ideas/review`, {
+    const backendPath = token ? `/ideas/review?token=${encodeURIComponent(token)}` : "/ideas/review";
+    const response = await fetch(`${BACKEND_API_BASE_URL}${backendPath}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"

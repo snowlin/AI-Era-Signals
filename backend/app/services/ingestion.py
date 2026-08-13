@@ -407,6 +407,7 @@ def regenerate_viewpoint_card_ai_fields(
     insight_agent: InsightAgent | None = None,
     thought_agent: ThoughtAgent | None = None,
     extraction_service: MockExtractionService | None = None,
+    analysis_prompt: str = "",
 ) -> ViewpointCard:
     card = db.scalar(select(ViewpointCard).where(ViewpointCard.id == viewpoint_id))
     if card is None:
@@ -445,6 +446,7 @@ def regenerate_viewpoint_card_ai_fields(
         growth_implication_zh=insight.growth_implication_zh,
         thought_agent=ai_ros_agent,
         force=True,
+        user_analysis_prompt=analysis_prompt,
     )
     card.product_implication_zh = thought_fields.product_implication_zh
     card.technical_implication_zh = thought_fields.technical_implication_zh

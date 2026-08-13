@@ -6,8 +6,31 @@ import pytest
 from app.services import extraction as extraction_module
 from app.services import thought_agent as thought_agent_module
 from app.services.extraction import OllamaScoreAgent, ScoreInput
-from app.services.thought_agent import OllamaThoughtAgent
-from backend.tests.test_thought_agent import make_thought_input
+from app.services.thought_agent import OllamaThoughtAgent, ThoughtInput
+
+
+def make_thought_input() -> ThoughtInput:
+    return ThoughtInput(
+        person_name="Sam Altman",
+        organization="OpenAI",
+        role_title="CEO",
+        title="OpenAI agents change product engineering workflows",
+        source_url="https://example.com/openai-agents",
+        viewpoint="AI agents can change product engineering workflows.",
+        summary_zh="来源内容提到 AI agent 对产品工程工作流的影响。",
+        career_implication_zh="职业侧应关注团队职责如何从执行转向 AI 协作和质量把关。",
+        growth_implication_zh="成长侧应练习 agent workflow、结果核验和复盘。",
+        evidence_excerpt=(
+            "OpenAI described AI agents that help teams review code, coordinate workflow, "
+            "and turn repeated product engineering work into reusable automation patterns."
+        ),
+        raw_text=(
+            "OpenAI described AI agents that help product engineering teams review code, "
+            "coordinate workflow, and turn repeated work into reusable automation patterns."
+        ),
+        quote_type="media_summary",
+        confidence_score=0.84,
+    )
 
 
 def test_ollama_debug_logs_request_and_success(monkeypatch, capsys) -> None:

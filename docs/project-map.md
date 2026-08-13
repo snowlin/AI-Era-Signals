@@ -86,8 +86,18 @@
 
 - `frontend/src/app/review/page.tsx`
   - `/review`
-  - 展示需要人工复核的卡片。
-  - 通过 Server Action 提交 approve/reject，并在提交后刷新 Review、Signals、Daily 页面缓存。
+  - 个人候选信号收件箱。
+  - 登录用户可以核对来源、查看 AI 共鸣判断，并保存到自己的知识库。
+
+- `frontend/src/app/admin/page.tsx`
+  - `/admin`
+  - 管理员后台总览和用户管理。
+  - 只读展示总用户、7 日活跃、AI 调用、保存卡片、待审核候选数和用户列表。
+
+- `frontend/src/app/admin/review/page.tsx`
+  - `/admin/review`
+  - 管理员全站候选信号审核页。
+  - 管理员可以通过、拒绝或继续核对候选信号。
 
 - `frontend/src/app/reports/daily/page.tsx`
   - `/reports/daily`
@@ -103,16 +113,24 @@
   - 主导航。
   - 是 client component。
   - 使用 `usePathname()` 判断当前 tab，并设置 `aria-current="page"`。
+  - 登录后展示个人功能；只有 `is_admin=true` 时展示后台管理入口。
 
 - `frontend/src/components/DataSourceStatus.tsx`
   - 是 client component。
   - 展示 Backend / Source / API 状态。
   - 把页面返回的 source meta 写入轻量 UI Store。
 
-- `frontend/src/components/ReviewActions.tsx`
+- `frontend/src/components/ReviewQueueClient.tsx`
   - 是 client component。
-  - 接收 Review Server Action。
-  - 展示 approve/reject 的 loading 状态和提交失败提示。
+  - 读取个人候选信号收件箱，配合 `PersonalKnowledgeActions` 保存到个人知识库。
+
+- `frontend/src/components/AdminDashboardClient.tsx`
+  - 是 client component。
+  - 读取 `/admin/overview` 和 `/admin/users`，展示管理员只读运营视图。
+
+- `frontend/src/components/AdminReviewQueueClient.tsx`
+  - 是 client component。
+  - 读取 `/admin/review-queue`，提交 `/viewpoints/{id}/review` 管理员审核动作。
 
 - `frontend/src/components/PersonTabs.tsx`
   - 首页人物 tab。
@@ -149,28 +167,51 @@
   - 支持查询参数：
     - `q`
     - `person_id`
-    - `quote_type`
+    - `signal_kind`
     - `created_from`
     - `created_to`
   - 响应模型：`ViewpointCardResponse`
 
 - `GET /review-queue`
-  - 返回 `review_status = pending` 的卡片。
+  - 登录用户个人候选信号收件箱读取。
+  - 返回 `review_status = pending` 且当前用户尚未保存过的卡片。
+  - 不允许普通用户写全站审核状态。
+
+- `GET /admin/overview`
+  - 管理员总览指标。
+
+- `GET /admin/users`
+  - 管理员用户列表。
+  - 不返回 `password_hash` 或完整 `custom_api_key`。
+
+- `GET /admin/review-queue`
+  - 管理员全站候选信号审核队列。
+  - 支持 `q`、`person_id`、`signal_kind`、`review_status`。
 
 - `POST /raw-items/manual`
   - 手动创建 raw item。
   - 后端会执行抽取、洞察生成、review 路由，并返回 `ManualRawItemResponse`。
 
 - `POST /viewpoints/{viewpoint_id}/review`
-  - 审核卡片。
-  - 支持 `approved`、`rejected`。
-  - `/review` 页面已通过 Server Action 接入这个接口。
+  - 管理员审核卡片。
+  - 支持 `approved`、`pending`、`rejected`。
+  - 必须通过 `_require_admin_user(token)` 校验。
+
+- `POST /viewpoints/{viewpoint_id}/regenerate`
+  - 重新生成卡片的 AI 分析字段。
+  - 支持请求体 `analysis_prompt`，用于指定用户希望重点分析的角度。
+  - 仍必须基于原文证据推导，不能把用户提示词当事实来源。
 
 前端 API 封装在 `frontend/src/lib/api.ts`。
 
 - `getPeople()`
 - `getViewpoints(filters?)`
 - `getReviewQueue()`
+- `getAdminOverviewWithMeta(token)`
+- `getAdminUsersWithMeta(token)`
+- `getAdminReviewQueueWithMeta(token, filters?)`
+- `adminReviewViewpointCard(token, viewpointId, status, note)`
+- `regenerateViewpointCard(viewpointId, analysisPrompt, token)`
 - `getDailyReport()`
 
 `fetchJson()` 使用 `NEXT_PUBLIC_API_BASE_URL`，默认 `http://localhost:8000`。如果后端不可达，会使用 `fallback-data.ts` 中的本地 fallback。
@@ -503,23 +544,56 @@ DataSourceStatus
 PersonTable
 ```
 
-### Review 页面数据流
+### 个人候选信号收件箱数据流
 
 ```text
 frontend/src/app/review/page.tsx
 ->
-getReviewQueueWithMeta()
+ReviewQueueClient
+->
+getReviewQueueWithMeta(token)
 ->
 GET /review-queue
+->
+list_user_candidate_cards(user)
+->
+排除当前用户已保存卡片
 ->
 DataSourceStatus
 ->
 ViewpointCard
 ->
-ReviewActions
+ResonanceReviewPanel
+->
+PersonalKnowledgeActions
+->
+POST /user/saved-cards
 ```
 
-ReviewActions 负责 loading/error UI；后端数据库仍是 review 状态的真实来源。
+普通用户只能保存到自己的知识库，不能通过或拒绝全站信号。
+
+### 管理员审核数据流
+
+```text
+frontend/src/app/admin/review/page.tsx
+->
+AdminReviewQueueClient
+->
+getCurrentUser(token)
+->
+GET /admin/review-queue
+->
+ViewpointCard + ResonanceReviewPanel
+->
+adminReviewViewpointCard()
+->
+POST /viewpoints/{id}/review
+->
+review_status = approved / rejected / pending
+human_reviewed = true
+```
+
+管理员审核写入会记录 `ReviewAction`。
 
 ### Daily 页面数据流
 
@@ -548,11 +622,9 @@ Daily 只展示当天 created_at 范围内的 approved cards。
 ```text
 ViewpointCard(review_status="pending")
 ->
-GET /review-queue
+GET /admin/review-queue
 ->
-人工查看来源和证据
-->
-Review page Server Action
+管理员查看来源和证据
 ->
 POST /viewpoints/{id}/review
 ->
@@ -566,12 +638,15 @@ approved cards 进入首页和 Daily
 
 - 后端负责数据模型、数据处理、质量筛选、洞察生成、review 路由。
 - 前端负责读取 API、展示筛选、人物聚合、证据展示、AI-ROS thought layer 展示。
-- 当前没有认证系统。
-- 当前没有前端全局状态管理。
+- 已有普通用户认证、个人知识库、quota、管理员身份和 admin-only 后台审核边界。
+- 前端只有轻量 UI Store，业务数据真实来源仍在后端 SQLite。
 - 当前没有自定义 hooks 层。
 - 当前没有独立 utils 目录。
 - 当前没有真正的前端 Review 提交动作。
 - 当前 AI-ROS thought layer 已有独立 Thought Agent v2，优先生成共鸣原因、五维判断、下一步行动、知识沉淀价值；长期知识库导出和 Pattern Library / Decision Library 仍是后续工作。
+
+
+
 
 
 

@@ -109,46 +109,23 @@ def make_thought_input(
     )
 
 
-def test_local_thought_agent_generates_source_grounded_ai_ros_fields() -> None:
+def test_local_thought_agent_does_not_generate_model_like_judgments() -> None:
     result = LocalThoughtAgent().analyze(make_thought_input())
 
-    assert result.resonance_reason_zh
-    assert set(result.five_dimension_judgment) == {"career", "learning", "product", "technical", "startup"}
-    for dimension in result.five_dimension_judgment.values():
-        assert {"score", "judgment_zh", "reason_zh", "evidence_anchor"}.issubset(dimension)
-    assert result.next_actions
-    assert result.essence_analysis["timeless_conclusion_zh"]
-    assert result.essence_analysis["human_nature_zh"]
-    assert result.essence_analysis["underlying_mechanism_zh"]
-    assert result.essence_analysis["stability_reason_zh"]
-    assert result.essence_analysis["reuse_scenarios_zh"]
-    assert result.next_actions[0]["action_type"] in {
-        "verify_source",
-        "track_person",
-        "learning",
-        "product_experiment",
-        "technical_experiment",
-        "startup_watch",
-        "archive",
-    }
-    assert result.knowledge_deposit_value["value_level"] in {"none", "low", "medium", "high"}
-    assert result.knowledge_deposit_value["suggested_library"] in {
-        "none",
-        "reading_inbox",
-        "pattern_library",
-        "decision_library",
-        "product_library",
-        "technical_library",
-        "startup_library",
-    }
-    assert "OpenAI" in result.product_implication_zh
-    assert "agent" in result.technical_implication_zh.lower() or "工作流" in result.technical_implication_zh
-    assert "市场" in result.startup_implication_zh or "创业" in result.startup_implication_zh
-    assert "workflow_pattern" in result.pattern_tags
-    assert result.decision_notes
-    assert result.reusable_principle
-    assert result.needs_review is False
-    assert "AI-ROS 待" not in result.product_implication_zh
+    assert result.resonance_reason_zh == ""
+    assert result.five_dimension_judgment == {}
+    assert result.next_actions == []
+    assert result.essence_analysis == {}
+    assert result.knowledge_deposit_value == {}
+    assert result.product_implication_zh == ""
+    assert result.technical_implication_zh == ""
+    assert result.startup_implication_zh == ""
+    assert result.pattern_tags == []
+    assert result.decision_notes == ""
+    assert result.reusable_principle == ""
+    assert result.needs_review is True
+    assert result.generation_meta["provider"] == "none"
+    assert "大模型" in result.confidence_reason
 
 
 def test_local_thought_agent_does_not_generate_for_thin_evidence() -> None:
@@ -175,7 +152,7 @@ def test_local_thought_agent_does_not_generate_for_thin_evidence() -> None:
     assert "证据" in result.confidence_reason
 
 
-def test_local_thought_agent_generates_resonance_for_career_signal_without_pattern_tags() -> None:
+def test_local_thought_agent_keeps_career_signal_unfilled_without_model() -> None:
     result = LocalThoughtAgent().analyze(
         make_thought_input(
             title="Elon Musk says universal income may be needed as AI affects jobs",
@@ -191,10 +168,10 @@ def test_local_thought_agent_generates_resonance_for_career_signal_without_patte
         )
     )
 
-    assert result.needs_review is False
-    assert result.resonance_reason_zh
-    assert set(result.five_dimension_judgment) == {"career", "learning", "product", "technical", "startup"}
-    assert result.knowledge_deposit_value["suggested_library"] == "reading_inbox"
+    assert result.needs_review is True
+    assert result.resonance_reason_zh == ""
+    assert result.five_dimension_judgment == {}
+    assert result.knowledge_deposit_value == {}
 
 
 def test_ollama_thought_agent_uses_local_model_response(monkeypatch) -> None:
@@ -343,7 +320,7 @@ def test_ollama_thought_agent_returns_not_generated_when_unavailable(monkeypatch
     assert result.pattern_tags == []
 
 
-def test_ollama_thought_agent_falls_back_to_reviewable_local_draft_when_unavailable(monkeypatch) -> None:
+def test_ollama_thought_agent_does_not_fallback_to_local_template_when_unavailable(monkeypatch) -> None:
     def fake_urlopen(request, timeout):
         raise URLError("connection refused")
 
@@ -355,11 +332,11 @@ def test_ollama_thought_agent_falls_back_to_reviewable_local_draft_when_unavaila
     ).analyze(make_thought_input())
 
     assert result.needs_review is True
-    assert "已使用本地规则生成待复核 AI-ROS 草稿" in result.confidence_reason
-    assert result.resonance_reason_zh
-    assert set(result.five_dimension_judgment) == {"career", "learning", "product", "technical", "startup"}
-    assert result.next_actions
-    assert result.knowledge_deposit_value
+    assert "大模型" in result.confidence_reason
+    assert result.resonance_reason_zh == ""
+    assert result.five_dimension_judgment == {}
+    assert result.next_actions == []
+    assert result.knowledge_deposit_value == {}
 
 
 def test_ollama_thought_agent_accepts_valid_content_without_confidence_reason(monkeypatch) -> None:
@@ -429,7 +406,7 @@ def test_ollama_thought_agent_accepts_valid_content_without_confidence_reason(mo
     assert result.confidence_reason == "Thought Agent returned valid structured content."
 
 
-def test_build_thought_card_fields_preserves_reviewable_thought_draft() -> None:
+def test_build_thought_card_fields_drops_reviewable_local_template_draft() -> None:
     raw_item = RawItem(
         person_id=1,
         source_id=1,
@@ -453,21 +430,21 @@ def test_build_thought_card_fields_preserves_reviewable_thought_draft() -> None:
 
     class ReviewableDraftThoughtAgent:
         def analyze(self, thought_input: ThoughtInput):
-            draft = LocalThoughtAgent().analyze(thought_input)
             return thought_agent_module.ThoughtResult(
-                resonance_reason_zh=draft.resonance_reason_zh,
-                five_dimension_judgment=draft.five_dimension_judgment,
-                next_actions=draft.next_actions,
-                essence_analysis=draft.essence_analysis,
-                knowledge_deposit_value=draft.knowledge_deposit_value,
-                product_implication_zh=draft.product_implication_zh,
-                technical_implication_zh=draft.technical_implication_zh,
-                startup_implication_zh=draft.startup_implication_zh,
-                pattern_tags=draft.pattern_tags,
-                decision_notes=draft.decision_notes,
-                reusable_principle=draft.reusable_principle,
+                resonance_reason_zh="本地模板共鸣原因，不应展示。",
+                five_dimension_judgment={"career": {"score": 0.9, "judgment_zh": "职业侧有参考价值。"}},
+                next_actions=[{"action_type": "verify_source", "priority": "high", "action_zh": "本地模板行动。"}],
+                essence_analysis={},
+                knowledge_deposit_value={},
+                product_implication_zh="本地模板产品启发。",
+                technical_implication_zh="本地模板技术启发。",
+                startup_implication_zh="本地模板创业启发。",
+                pattern_tags=["workflow_pattern"],
+                decision_notes="本地模板备注。",
+                reusable_principle="本地模板原则。",
                 confidence_reason="本地草稿，需要复核。",
                 needs_review=True,
+                generation_meta={"provider": "local", "fallback_used": True, "reason": "template fallback"},
             )
 
     fields = build_thought_card_fields(
@@ -481,14 +458,15 @@ def test_build_thought_card_fields_preserves_reviewable_thought_draft() -> None:
         thought_agent=ReviewableDraftThoughtAgent(),
     )
 
-    assert fields.resonance_reason_zh
-    assert set(fields.five_dimension_judgment) == {"career", "learning", "product", "technical", "startup"}
-    assert fields.next_actions
-    assert fields.essence_analysis["timeless_conclusion_zh"]
+    assert fields.resonance_reason_zh == ""
+    assert fields.five_dimension_judgment == {}
+    assert fields.next_actions == []
+    assert fields.product_implication_zh == ""
+    assert fields.technical_implication_zh == ""
     assert fields.knowledge_export_status == "needs_review"
 
 
-def test_build_thought_card_fields_maps_generated_result() -> None:
+def test_build_thought_card_fields_keeps_model_generated_result() -> None:
     raw_item = RawItem(
         person_id=1,
         source_id=1,
@@ -510,6 +488,61 @@ def test_build_thought_card_fields_maps_generated_result() -> None:
         evidence_excerpt=make_thought_input().evidence_excerpt,
     )
 
+    class GeneratedThoughtAgent:
+        def analyze(self, thought_input: ThoughtInput):
+            return thought_agent_module.ThoughtResult(
+                resonance_reason_zh="模型生成的共鸣原因，绑定来源证据。",
+                five_dimension_judgment={
+                    "career": {
+                        "score": 0.78,
+                        "judgment_zh": "职业侧有中高参考价值。",
+                        "reason_zh": "来源明确提到团队职责和工作流变化。",
+                        "evidence_anchor": "product engineering workflows",
+                    },
+                    "learning": {
+                        "score": 0.8,
+                        "judgment_zh": "学习侧有中高参考价值。",
+                        "reason_zh": "来源可转化为 agent workflow 练习。",
+                        "evidence_anchor": "agent workflow",
+                    },
+                    "product": {
+                        "score": 0.86,
+                        "judgment_zh": "产品侧有高参考价值。",
+                        "reason_zh": "来源涉及产品工程流程。",
+                        "evidence_anchor": "product engineering",
+                    },
+                    "technical": {
+                        "score": 0.84,
+                        "judgment_zh": "技术侧有高参考价值。",
+                        "reason_zh": "来源涉及 agent 与 workflow。",
+                        "evidence_anchor": "AI agents",
+                    },
+                    "startup": {
+                        "score": 0.62,
+                        "judgment_zh": "创业侧有中等参考价值。",
+                        "reason_zh": "来源只间接提示流程工具机会。",
+                        "evidence_anchor": "reusable automation patterns",
+                    },
+                },
+                next_actions=[{"action_type": "verify_source", "priority": "high", "action_zh": "核对原文证据。"}],
+                essence_analysis={"timeless_conclusion_zh": "可复核流程比黑盒输出更容易被团队采用。"},
+                knowledge_deposit_value={
+                    "value_level": "high",
+                    "value_reason_zh": "可沉淀为 agent 产品原则。",
+                    "suggested_library": "pattern_library",
+                    "pattern_tags": ["agent_pattern"],
+                },
+                product_implication_zh="产品侧应强化可复核工作流。",
+                technical_implication_zh="技术侧应记录输入、输出和审核状态。",
+                startup_implication_zh="创业侧可观察垂直团队的重复复核流程。",
+                pattern_tags=["agent_pattern"],
+                decision_notes="模型生成结果，人工复核后保存。",
+                reusable_principle="先进入可复核流程，再扩展自动化边界。",
+                confidence_reason="模型返回有效结构化内容。",
+                needs_review=False,
+                generation_meta={"provider": "ollama", "model": "qwen2.5:7b", "fallback_used": False},
+            )
+
     fields = build_thought_card_fields(
         raw_item,
         extraction,
@@ -518,7 +551,7 @@ def test_build_thought_card_fields_maps_generated_result() -> None:
         role_title="CEO",
         career_implication_zh="职业侧应关注团队职责如何变化。",
         growth_implication_zh="成长侧应练习 agent workflow。",
-        thought_agent=LocalThoughtAgent(),
+        thought_agent=GeneratedThoughtAgent(),
     )
 
     assert fields.product_implication_zh

@@ -5,7 +5,19 @@ import {
   fallbackViewpoints
 } from "./fallback-data";
 import { normalizeDimensionScore } from "./dimension-scoring";
-import type { DailyReport, IdeaReviewRequest, IdeaReviewResponse, Person, ViewpointCard } from "./types";
+import type {
+  AdminOverview,
+  AdminUserSummary,
+  AuthActionResponse,
+  DailyReport,
+  IdeaReviewRequest,
+  IdeaReviewResponse,
+  Person,
+  User,
+  UserSavedCard,
+  UserSavedCardPayload,
+  ViewpointCard
+} from "./types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -13,12 +25,15 @@ export type ViewpointFilters = {
   q?: string;
   person_id?: string;
   quote_type?: ViewpointCard["quote_type"] | "";
+  industry?: string;
+  source_domain?: string;
   signal_kind?: ViewpointCard["signal_kind"] | "";
   created_from?: string;
   created_to?: string;
 };
 
 export type ReviewStatus = "approved" | "pending" | "rejected";
+export type AdminReviewStatus = ReviewStatus | "";
 
 export type DataSourceMeta = {
   sourceMode: "backend" | "fallback";
@@ -379,9 +394,101 @@ export async function getReviewQueue(): Promise<ViewpointCard[]> {
   return result.data;
 }
 
-export async function getReviewQueueWithMeta(): Promise<DataResult<ViewpointCard[]>> {
+export async function getReviewQueueWithMeta(token = ""): Promise<DataResult<ViewpointCard[]>> {
   const peopleResult = await getPeopleWithMeta();
-  const cardsResult = await fetchJsonWithMeta<ViewpointCard[]>("/review-queue", fallbackReviewCards);
+  const path = token ? `/review-queue?token=${encodeURIComponent(token)}` : "/review-queue";
+  const cardsResult = await fetchJsonWithMeta<ViewpointCard[]>(path, fallbackReviewCards);
+  return {
+    data: attachPeople(normalizeViewpointCards(cardsResult.data), peopleResult.data),
+    ...mergeDataSourceMeta(peopleResult, cardsResult)
+  };
+}
+
+export async function getCurrentUser(token: string): Promise<User | null> {
+  if (!token) {
+    return null;
+  }
+  const response = await fetch(`${API_BASE_URL}/user/me?token=${encodeURIComponent(token)}`, {
+    cache: "no-store"
+  });
+  if (!response.ok) {
+    return null;
+  }
+  return (await response.json()) as User;
+}
+
+export async function getAdminOverviewWithMeta(token: string): Promise<DataResult<AdminOverview | null>> {
+  return fetchJsonWithMeta<AdminOverview | null>(
+    `/admin/overview?token=${encodeURIComponent(token)}`,
+    null
+  );
+}
+
+export async function getAdminUsersWithMeta(token: string): Promise<DataResult<AdminUserSummary[]>> {
+  return fetchJsonWithMeta<AdminUserSummary[]>(
+    `/admin/users?token=${encodeURIComponent(token)}`,
+    []
+  );
+}
+
+export async function adminResendVerificationEmail(
+  token: string,
+  userId: number
+): Promise<AuthActionResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/admin/users/${userId}/resend-verification-email?token=${encodeURIComponent(token)}`,
+    {
+      method: "POST",
+      cache: "no-store"
+    }
+  );
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(errData.detail || `重发验证邮件失败 (${response.status})`);
+  }
+  return (await response.json()) as AuthActionResponse;
+}
+
+export async function adminSendPasswordResetEmail(
+  token: string,
+  userId: number
+): Promise<AuthActionResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/admin/users/${userId}/password-reset-email?token=${encodeURIComponent(token)}`,
+    {
+      method: "POST",
+      cache: "no-store"
+    }
+  );
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(errData.detail || `发送密码重置邮件失败 (${response.status})`);
+  }
+  return (await response.json()) as AuthActionResponse;
+}
+
+export async function getAdminReviewQueueWithMeta(
+  token: string,
+  filters?: Pick<ViewpointFilters, "q" | "person_id" | "signal_kind"> & { review_status?: AdminReviewStatus }
+): Promise<DataResult<ViewpointCard[]>> {
+  const peopleResult = await getPeopleWithMeta();
+  const params = new URLSearchParams({ token });
+  if (filters?.q) {
+    params.set("q", filters.q);
+  }
+  if (filters?.person_id) {
+    params.set("person_id", filters.person_id);
+  }
+  if (filters?.signal_kind) {
+    params.set("signal_kind", filters.signal_kind);
+  }
+  if (filters?.review_status) {
+    params.set("review_status", filters.review_status);
+  }
+  const cardsResult = await fetchJsonWithMeta<ViewpointCard[]>(
+    `/admin/review-queue?${params.toString()}`,
+    []
+  );
   return {
     data: attachPeople(normalizeViewpointCards(cardsResult.data), peopleResult.data),
     ...mergeDataSourceMeta(peopleResult, cardsResult)
@@ -391,9 +498,11 @@ export async function getReviewQueueWithMeta(): Promise<DataResult<ViewpointCard
 export async function reviewViewpointCard(
   viewpointId: number,
   reviewStatus: ReviewStatus | "deleted",
-  reviewNote: string
+  reviewNote: string,
+  token = ""
 ): Promise<ViewpointCard | null> {
-  const response = await fetch(`${API_BASE_URL}/viewpoints/${viewpointId}/review`, {
+  const query = token ? `?token=${encodeURIComponent(token)}` : "";
+  const response = await fetch(`${API_BASE_URL}/viewpoints/${viewpointId}/review${query}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -410,12 +519,80 @@ export async function reviewViewpointCard(
   return payload.viewpoint_card ? normalizeViewpointCard(payload.viewpoint_card) : null;
 }
 
-export async function regenerateViewpointCard(viewpointId: number): Promise<ViewpointCard | null> {
-  const response = await fetch(`${API_BASE_URL}/viewpoints/${viewpointId}/regenerate`, {
+export async function adminReviewViewpointCard(
+  token: string,
+  viewpointId: number,
+  reviewStatus: ReviewStatus,
+  reviewNote: string
+): Promise<ViewpointCard | null> {
+  const response = await fetch(
+    `${API_BASE_URL}/viewpoints/${viewpointId}/review?token=${encodeURIComponent(token)}`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ review_status: reviewStatus, review_note: reviewNote }),
+      cache: "no-store"
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(`Admin review request failed with status ${response.status}`);
+  }
+
+  const payload = (await response.json()) as { viewpoint_card: ViewpointCard | null };
+  return payload.viewpoint_card ? normalizeViewpointCard(payload.viewpoint_card) : null;
+}
+
+export async function saveViewpointCard(
+  token: string,
+  payload: UserSavedCardPayload
+): Promise<{ saved_card: UserSavedCard; viewpoint_card: ViewpointCard }> {
+  const response = await fetch(`${API_BASE_URL}/user/saved-cards?token=${encodeURIComponent(token)}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
     },
+    body: JSON.stringify(payload),
+    cache: "no-store"
+  });
+
+  if (!response.ok) {
+    throw new Error(`Save request failed with status ${response.status}`);
+  }
+
+  const body = (await response.json()) as { saved_card: UserSavedCard; viewpoint_card: ViewpointCard };
+  return {
+    saved_card: body.saved_card,
+    viewpoint_card: normalizeViewpointCard(body.viewpoint_card)
+  };
+}
+
+export async function getSavedCardsWithMeta(token: string): Promise<DataResult<ViewpointCard[]>> {
+  const peopleResult = await getPeopleWithMeta();
+  const cardsResult = await fetchJsonWithMeta<ViewpointCard[]>(
+    `/user/saved-cards?token=${encodeURIComponent(token)}`,
+    []
+  );
+  return {
+    data: attachPeople(normalizeViewpointCards(cardsResult.data), peopleResult.data),
+    ...mergeDataSourceMeta(peopleResult, cardsResult)
+  };
+}
+
+export async function regenerateViewpointCard(
+  viewpointId: number,
+  analysisPrompt = "",
+  token = ""
+): Promise<ViewpointCard | null> {
+  const query = token ? `?token=${encodeURIComponent(token)}` : "";
+  const response = await fetch(`${API_BASE_URL}/viewpoints/${viewpointId}/regenerate${query}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ analysis_prompt: analysisPrompt }),
     cache: "no-store"
   });
 
@@ -483,8 +660,8 @@ export async function getDailyReportWithMeta(): Promise<DataResult<DailyReport>>
   };
 }
 
-export async function reviewIdea(payload: IdeaReviewRequest): Promise<IdeaReviewResponse> {
-  const response = await fetch("/api/ideas/review", {
+export async function reviewIdea(token: string, payload: IdeaReviewRequest): Promise<IdeaReviewResponse> {
+  const response = await fetch(`/api/ideas/review?token=${encodeURIComponent(token)}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -496,4 +673,31 @@ export async function reviewIdea(payload: IdeaReviewRequest): Promise<IdeaReview
     throw new Error(`Request failed with status ${response.status}`);
   }
   return (await response.json()) as IdeaReviewResponse;
+}
+
+export type BatchAutoReviewResult = {
+  processed: number;
+  auto_approved: number;
+  auto_rejected: number;
+  requires_human: number;
+  message: string;
+};
+
+export async function batchAutoReviewCards(
+  token: string,
+  limit: number = 50,
+  minConfidence: number = 0.7
+): Promise<BatchAutoReviewResult> {
+  const url = `${API_BASE_URL}/admin/batch-auto-review?token=${encodeURIComponent(token)}`;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ limit, min_confidence: minConfidence }),
+    cache: "no-store"
+  });
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(errData.detail || `批量审核失败 (${response.status})`);
+  }
+  return (await response.json()) as BatchAutoReviewResult;
 }

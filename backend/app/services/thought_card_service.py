@@ -58,6 +58,7 @@ def build_thought_card_fields(
     growth_implication_zh: str,
     thought_agent: ThoughtAgent | None = None,
     force: bool = False,
+    user_analysis_prompt: str = "",
 ) -> ThoughtCardFields:
     agent = thought_agent or get_thought_agent()
     thought_input = ThoughtInput(
@@ -74,12 +75,14 @@ def build_thought_card_fields(
         raw_text=raw_item.raw_text,
         quote_type=result.quote_type,
         confidence_score=result.confidence_score,
+        user_analysis_prompt=user_analysis_prompt.strip(),
     )
     try:
         thought = agent.analyze(thought_input, force=force)
     except TypeError:
         thought = agent.analyze(thought_input)
-    if thought.needs_review and not _thought_result_has_generated_content(thought):
+    has_no_reviewable_content = thought.needs_review and not _thought_result_has_generated_content(thought)
+    if not _is_model_generated_thought(thought) or has_no_reviewable_content:
         return build_default_thought_card_fields(raw_item, result)
     return ThoughtCardFields(
         product_implication_zh=thought.product_implication_zh,
@@ -111,3 +114,10 @@ def _thought_result_has_generated_content(thought: ThoughtResult) -> bool:
         or thought.decision_notes
         or thought.reusable_principle
     )
+
+
+def _is_model_generated_thought(thought: ThoughtResult) -> bool:
+    meta = thought.generation_meta if isinstance(thought.generation_meta, dict) else {}
+    provider = str(meta.get("provider") or "").lower().strip()
+    fallback_used = bool(meta.get("fallback_used", False))
+    return provider in {"ollama", "openai"} and not fallback_used

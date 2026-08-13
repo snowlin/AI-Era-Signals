@@ -16,9 +16,66 @@ from app.services.ingestion import (
     screen_existing_raw_items,
 )
 from app.services.insight_agent import InsightInput, InsightResult
-from app.services.review import list_pending_review_cards, review_viewpoint_card
+from app.services.review import batch_auto_review_cards, list_pending_review_cards, review_viewpoint_card
 from app.services.thought_agent import ThoughtInput, ThoughtResult
 from app.services.thought_card_service import build_default_thought_card_fields
+
+
+class GeneratedThoughtAgent:
+    def analyze(self, thought_input: ThoughtInput, force: bool = False) -> ThoughtResult:
+        return ThoughtResult(
+            resonance_reason_zh="模型生成的共鸣原因，绑定来源证据。",
+            five_dimension_judgment={
+                "career": {
+                    "score": 0.78,
+                    "judgment_zh": "职业侧有中高参考价值。",
+                    "reason_zh": "来源明确提到工作方式变化。",
+                    "evidence_anchor": "change how workers learn",
+                },
+                "learning": {
+                    "score": 0.8,
+                    "judgment_zh": "学习侧有中高参考价值。",
+                    "reason_zh": "来源明确提到学习变化。",
+                    "evidence_anchor": "workers learn",
+                },
+                "product": {
+                    "score": 0.84,
+                    "judgment_zh": "产品侧有中高参考价值。",
+                    "reason_zh": "来源涉及产品构建方式变化。",
+                    "evidence_anchor": "build products",
+                },
+                "technical": {
+                    "score": 0.82,
+                    "judgment_zh": "技术侧有中高参考价值。",
+                    "reason_zh": "来源涉及工具和工作流。",
+                    "evidence_anchor": "AI tools",
+                },
+                "startup": {
+                    "score": 0.62,
+                    "judgment_zh": "创业侧有中等参考价值。",
+                    "reason_zh": "来源间接提示垂直工具机会。",
+                    "evidence_anchor": "plan career growth",
+                },
+            },
+            next_actions=[{"action_type": "verify_source", "priority": "high", "action_zh": "核对原始来源。"}],
+            essence_analysis={"timeless_conclusion_zh": "可复核的工作流更容易沉淀为长期判断。"},
+            knowledge_deposit_value={
+                "value_level": "high",
+                "value_reason_zh": "可沉淀为个人知识库里的 AI 工作流判断。",
+                "reusable_principle_zh": "先核验证据，再沉淀判断。",
+                "suggested_library": "pattern_library",
+                "pattern_tags": ["workflow_pattern"],
+            },
+            product_implication_zh=f"产品启发：{thought_input.person_name} 的信号可用于产品判断。",
+            technical_implication_zh="技术启发：关注可观测工作流和失败状态。",
+            startup_implication_zh="创业启发：观察重复复核流程的工具机会。",
+            pattern_tags=["workflow_pattern"],
+            decision_notes="模型生成结果，保存前人工复核。",
+            reusable_principle="先核验证据，再沉淀判断。",
+            confidence_reason="模型返回有效结构化内容。",
+            needs_review=False,
+            generation_meta={"provider": "ollama", "model": "qwen2.5:7b", "fallback_used": False},
+        )
 
 
 def make_session() -> Session:
@@ -115,7 +172,7 @@ def test_relevant_manual_item_records_generation_meta() -> None:
     assert set(card.generation_meta) == {"score", "insight", "thought"}
     assert card.generation_meta["score"]["provider"] == "local"
     assert card.generation_meta["insight"]["provider"] == "local"
-    assert card.generation_meta["thought"]["provider"] == "local"
+    assert card.generation_meta["thought"]["provider"] == "none"
     assert card.generation_meta["score"]["fallback_used"] is False
     assert card.generation_meta["insight"]["fallback_used"] is False
     assert card.generation_meta["thought"]["fallback_used"] is False
@@ -546,7 +603,7 @@ def test_refresh_existing_card_insights_recomputes_fixed_scores() -> None:
     assert card.career_relevance_score > card.growth_relevance_score
 
 
-def test_refresh_existing_thought_card_fields_preserves_existing_insights_and_generates_thoughts() -> None:
+def test_refresh_existing_thought_card_fields_preserves_existing_insights_without_local_template() -> None:
     db = make_session()
     person, source = seed_person_and_source(db)
     raw_item = RawItem(
@@ -584,12 +641,12 @@ def test_refresh_existing_thought_card_fields_preserves_existing_insights_and_ge
     assert summary.updated_cards == 1
     assert card.career_implication_zh == "保留原职业影响。"
     assert card.growth_implication_zh == "保留原成长影响。"
-    assert "Sam Altman" in card.product_implication_zh
-    assert card.technical_implication_zh
-    assert card.startup_implication_zh
-    assert "tool_calling_pattern" in card.pattern_tags or "product_pattern" in card.pattern_tags
-    assert card.decision_notes
-    assert card.reusable_principle
+    assert card.product_implication_zh == ""
+    assert card.technical_implication_zh == ""
+    assert card.startup_implication_zh == ""
+    assert card.pattern_tags == []
+    assert card.decision_notes == ""
+    assert card.reusable_principle == ""
     assert card.knowledge_export_status == "needs_review"
 
 
@@ -659,12 +716,12 @@ def test_refresh_existing_thought_card_fields_can_target_missing_ai_ros_v2_field
 
     db.refresh(old_card)
     db.refresh(complete_card)
-    assert summary.updated_cards == 1
-    assert old_card.resonance_reason_zh
-    assert set(old_card.five_dimension_judgment) == {"career", "learning", "product", "technical", "startup"}
-    assert old_card.next_actions
-    assert old_card.knowledge_deposit_value
-    assert old_card.essence_analysis
+    assert summary.updated_cards == 0
+    assert old_card.resonance_reason_zh == ""
+    assert old_card.five_dimension_judgment == {}
+    assert old_card.next_actions == []
+    assert old_card.knowledge_deposit_value == {}
+    assert old_card.essence_analysis == {}
     assert complete_card.resonance_reason_zh == "已有共鸣原因，不应被旧数据回填覆盖。"
     assert complete_card.next_actions == [{"action_type": "archive", "priority": "low", "action_zh": "保留现有行动"}]
 
@@ -795,7 +852,12 @@ def test_regenerate_viewpoint_card_ai_fields_recomputes_card_judgments() -> None
                 needs_review=False,
             )
 
-    updated_card = regenerate_viewpoint_card_ai_fields(db, card.id, insight_agent=CustomRegenInsightAgent())
+    updated_card = regenerate_viewpoint_card_ai_fields(
+        db,
+        card.id,
+        insight_agent=CustomRegenInsightAgent(),
+        thought_agent=GeneratedThoughtAgent(),
+    )
 
     assert updated_card.id == card.id
     assert updated_card.career_implication_zh.startswith("重新生成的职业判定")
@@ -803,3 +865,68 @@ def test_regenerate_viewpoint_card_ai_fields_recomputes_card_judgments() -> None
     assert updated_card.resonance_reason_zh != ""
     assert set(updated_card.five_dimension_judgment) == {"career", "learning", "product", "technical", "startup"}
 
+
+def test_regenerate_viewpoint_card_ai_fields_passes_user_analysis_prompt() -> None:
+    db = make_session()
+    person, source = seed_person_and_source(db)
+    raw_item, card = ingest_manual_raw_item(
+        db,
+        ManualRawItemInput(
+            person_id=person.id,
+            source_id=source.id,
+            title="AI learning workflow",
+            source_url="https://example.com/ai-learning-workflow",
+            raw_text="AI agents will change learning workflows and product decisions.",
+        ),
+    )
+    assert card is not None
+
+    class PromptAwareThoughtAgent(GeneratedThoughtAgent):
+        captured_prompt = ""
+
+        def analyze(self, thought_input: ThoughtInput, force: bool = False) -> ThoughtResult:
+            self.captured_prompt = thought_input.user_analysis_prompt
+            return super().analyze(thought_input, force=force)
+
+    thought_agent = PromptAwareThoughtAgent()
+    regenerate_viewpoint_card_ai_fields(
+        db,
+        card.id,
+        thought_agent=thought_agent,
+        analysis_prompt="请重点分析这条信号对我的学习计划有什么影响。",
+    )
+
+    assert thought_agent.captured_prompt == "请重点分析这条信号对我的学习计划有什么影响。"
+
+
+def test_batch_auto_review_runs_ai_regeneration_before_review_decision() -> None:
+    db = make_session()
+    person, source = seed_person_and_source(db)
+    _, card = ingest_manual_raw_item(
+        db,
+        ManualRawItemInput(
+            person_id=person.id,
+            source_id=source.id,
+            title="AI workflow and career growth for batch review",
+            source_url="https://example.com/ai-batch-review",
+            raw_text="AI agents will reshape software engineering workflows, career learning, and startup strategy decisions.",
+        ),
+    )
+    assert card is not None
+    card.review_status = "pending"
+    card.confidence_score = 0.92
+    db.commit()
+
+    result = batch_auto_review_cards(
+        db,
+        limit=10,
+        min_confidence=0.7,
+        thought_agent=GeneratedThoughtAgent(),
+    )
+
+    db.refresh(card)
+    assert result["processed"] == 1
+    assert result["auto_approved"] == 1
+    assert card.review_status == "approved"
+    assert card.generation_meta["thought"]["provider"] == "ollama"
+    assert "AI重新分析" in card.review_note

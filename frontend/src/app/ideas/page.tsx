@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 
 import { reviewIdea } from "@/lib/api";
 import type { IdeaReviewResponse } from "@/lib/types";
@@ -26,6 +26,14 @@ export default function IdeasPage() {
   const [result, setResult] = useState<IdeaReviewResponse | null>(null);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [token, setToken] = useState("");
+  const [hasCheckedLogin, setHasCheckedLogin] = useState(false);
+
+  useEffect(() => {
+    const savedToken = localStorage.getItem("ai_signals_token") ?? "";
+    setToken(savedToken);
+    setHasCheckedLogin(true);
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,10 +43,15 @@ export default function IdeasPage() {
       setResult(null);
       return;
     }
+    if (!token) {
+      setError("请先登录后再使用 Idea 对比。");
+      setResult(null);
+      return;
+    }
     setError("");
     setIsSubmitting(true);
     try {
-      const nextResult = await reviewIdea({ idea: trimmedIdea });
+      const nextResult = await reviewIdea(token, { idea: trimmedIdea });
       setResult(nextResult);
     } catch {
       setResult(null);
@@ -58,6 +71,14 @@ export default function IdeasPage() {
         <p>输入一个想法，系统会先用已审核信号判断证据是否足够，再给出下一步查证方向。</p>
       </div>
 
+      {hasCheckedLogin && !token ? (
+        <section className="empty-state" aria-label="Login required">
+          <h2>请先登录后再使用 Idea 对比。</h2>
+          <p>Idea 对比会调用 AI 分析并消耗账号额度，需要先确认用户身份。</p>
+        </section>
+      ) : null}
+
+      {hasCheckedLogin && token ? (
       <form className="idea-form" onSubmit={handleSubmit}>
         <label htmlFor="idea">
           <span>Your idea / 你的想法</span>
@@ -74,6 +95,7 @@ export default function IdeasPage() {
           {isSubmitting ? "Reviewing..." : "Review idea"}
         </button>
       </form>
+      ) : null}
 
       {error ? <p className="error-state">{error}</p> : null}
 

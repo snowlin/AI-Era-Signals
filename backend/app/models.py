@@ -31,6 +31,9 @@ class Person(TimestampMixin, Base):
     last_verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     tracking_keywords: Mapped[list[str]] = mapped_column(JSON, nullable=False)
     tier: Mapped[str] = mapped_column(String(40), nullable=False)
+    primary_track: Mapped[str] = mapped_column(String(80), nullable=False, default="ai_product_strategy")
+    learning_tags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    region: Mapped[str] = mapped_column(String(40), nullable=False, default="global")
 
     raw_items: Mapped[list["RawItem"]] = relationship(back_populates="person")
     viewpoint_cards: Mapped[list["ViewpointCard"]] = relationship(back_populates="person")
@@ -101,6 +104,7 @@ class ViewpointCard(TimestampMixin, Base):
 
     raw_item: Mapped[RawItem] = relationship(back_populates="viewpoint_cards")
     person: Mapped[Person] = relationship(back_populates="viewpoint_cards")
+    saved_by_users: Mapped[list["UserSavedCard"]] = relationship(back_populates="viewpoint_card")
 
     @property
     def source_title(self) -> str:
@@ -142,11 +146,29 @@ class User(TimestampMixin, Base):
     plan: Mapped[str] = mapped_column(String(40), nullable=False, default="free")
     plan_id: Mapped[int | None] = mapped_column(ForeignKey("plans.id"), nullable=True)
     custom_api_key: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    account_status: Mapped[str] = mapped_column(String(40), nullable=False, default="active")
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     plan_rel: Mapped[Plan | None] = relationship(back_populates="users")
     usage_events: Mapped[list["UsageEvent"]] = relationship(back_populates="user")
     saved_cards: Mapped[list["UserSavedCard"]] = relationship(back_populates="user")
     review_actions: Mapped[list["ReviewAction"]] = relationship(back_populates="user")
+    auth_tokens: Mapped[list["EmailAuthToken"]] = relationship(back_populates="user")
+
+
+class EmailAuthToken(TimestampMixin, Base):
+    __tablename__ = "email_auth_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    purpose: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(128), nullable=False, unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped[User] = relationship(back_populates="auth_tokens")
 
 
 class UsageEvent(TimestampMixin, Base):
@@ -169,8 +191,12 @@ class UserSavedCard(TimestampMixin, Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
     viewpoint_card_id: Mapped[int] = mapped_column(ForeignKey("viewpoint_cards.id"), nullable=False, index=True)
     user_note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    library_category: Mapped[str] = mapped_column(String(80), nullable=False, default="reading_inbox")
+    personal_tags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    resonance_reason_zh: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
     user: Mapped[User] = relationship(back_populates="saved_cards")
+    viewpoint_card: Mapped[ViewpointCard] = relationship(back_populates="saved_by_users")
 
 
 class ReviewAction(TimestampMixin, Base):
@@ -183,4 +209,3 @@ class ReviewAction(TimestampMixin, Base):
     note: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
     user: Mapped[User] = relationship(back_populates="review_actions")
-

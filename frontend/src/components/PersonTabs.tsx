@@ -14,8 +14,11 @@ function tabHref(person: Person, filters: ViewpointFilters): string {
   if (filters.q) {
     params.set("q", filters.q);
   }
-  if (filters.quote_type) {
-    params.set("quote_type", filters.quote_type);
+  if (filters.industry) {
+    params.set("industry", filters.industry);
+  }
+  if (filters.source_domain) {
+    params.set("source_domain", filters.source_domain);
   }
   if (filters.signal_kind) {
     params.set("signal_kind", filters.signal_kind);

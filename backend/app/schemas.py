@@ -19,6 +19,9 @@ class PersonResponse(BaseModel):
     last_verified_at: datetime
     tracking_keywords: list[str]
     tier: str
+    primary_track: str
+    learning_tags: list[str]
+    region: str
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -98,6 +101,37 @@ class ReviewResponse(BaseModel):
     viewpoint_card: ViewpointCardResponse | None = None
 
 
+class RegenerateRequest(BaseModel):
+    analysis_prompt: str = Field(default="", max_length=1000)
+
+
+class UserSavedCardCreate(BaseModel):
+    viewpoint_card_id: int
+    user_note: str = Field(default="", max_length=2000)
+    library_category: str = Field(default="reading_inbox", max_length=80)
+    personal_tags: list[str] = Field(default_factory=list, max_length=20)
+    resonance_reason_zh: str = Field(default="", max_length=2000)
+
+
+class UserSavedCardResponse(BaseModel):
+    id: int
+    user_id: int
+    viewpoint_card_id: int
+    user_note: str
+    library_category: str
+    personal_tags: list[str]
+    resonance_reason_zh: str
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserSavedCardSaveResponse(BaseModel):
+    saved_card: UserSavedCardResponse
+    viewpoint_card: ViewpointCardResponse
+
+
 PreliminaryJudgment = Literal[
     "insufficient_evidence",
     "partially_supported",
@@ -158,8 +192,25 @@ class UserLoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=100)
 
 
+class EmailVerifyRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=500)
+
+
+class PasswordResetRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=200)
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=500)
+    new_password: str = Field(min_length=6, max_length=100)
+
+
 class UserUpdateKeyRequest(BaseModel):
     custom_api_key: str = Field(max_length=500)
+
+
+class UserUpdateProfileRequest(BaseModel):
+    display_name: str = Field(max_length=120)
 
 
 class UserResponse(BaseModel):
@@ -168,7 +219,11 @@ class UserResponse(BaseModel):
     display_name: str
     plan: str
     custom_api_key_set: bool
+    is_admin: bool
+    email_verified: bool
+    account_status: str
     created_at: datetime
+    last_login_at: datetime | None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -179,6 +234,15 @@ class TokenResponse(BaseModel):
     user: UserResponse
 
 
+class AuthActionResponse(BaseModel):
+    message: str
+    email: str | None = None
+    dev_verification_url: str = ""
+    dev_verification_token: str = ""
+    dev_reset_url: str = ""
+    dev_reset_token: str = ""
+
+
 class UserQuotaStatusResponse(BaseModel):
     plan_name: str
     monthly_ai_quota: int
@@ -187,3 +251,44 @@ class UserQuotaStatusResponse(BaseModel):
     can_use_byok: bool
     is_exceeded: bool
 
+
+class AdminOverviewResponse(BaseModel):
+    total_users: int
+    active_users_7d: int
+    ai_calls_total: int
+    saved_cards_total: int
+    pending_review_cards: int
+
+
+class AdminUserSummaryResponse(BaseModel):
+    id: int
+    email: str
+    display_name: str
+    plan: str
+    is_admin: bool
+    email_verified: bool
+    account_status: str
+    custom_api_key_set: bool
+    created_at: datetime
+    last_login_at: datetime | None
+    last_active_at: datetime | None
+    usage_events_count: int
+    saved_cards_count: int
+    review_actions_count: int
+
+
+class AdminUserDetailResponse(AdminUserSummaryResponse):
+    recent_usage_features: list[str]
+
+
+class BatchAutoReviewRequest(BaseModel):
+    limit: int = Field(default=50, ge=1, le=200)
+    min_confidence: float = Field(default=0.7, ge=0.0, le=1.0)
+
+
+class BatchAutoReviewResponse(BaseModel):
+    processed: int
+    auto_approved: int
+    auto_rejected: int
+    requires_human: int
+    message: str

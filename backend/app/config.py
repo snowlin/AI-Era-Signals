@@ -31,6 +31,16 @@ class Settings(BaseSettings):
     langfuse_host: str = "https://cloud.langfuse.com"
     phoenix_enabled: bool = False
     phoenix_port: int = 6006
+    admin_emails: str = ""
+    app_public_url: str = "http://localhost:3000"
+    allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    auth_email_mode: str = "dev"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = "no-reply@localhost"
+    smtp_use_tls: bool = True
 
     @field_validator("database_url")
     @classmethod

@@ -1,13 +1,15 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Icon } from "@/components/Icon";
 import { formatDimensionScore } from "@/lib/dimension-scoring";
 import type { ViewpointCard } from "@/lib/types";
 
 type ResonanceReviewPanelProps = {
   card: ViewpointCard;
   onRegenerateAction?: (formData: FormData) => Promise<void>;
+  onRegenerate?: () => Promise<void>;
 };
 
 const dimensionLabels: Record<string, string> = {
@@ -20,14 +22,34 @@ const dimensionLabels: Record<string, string> = {
 
 const dimensionOrder = ["career", "learning", "product", "technical", "startup"] as const;
 
-export function ResonanceReviewPanel({ card, onRegenerateAction }: ResonanceReviewPanelProps) {
+export function ResonanceReviewPanel({ card, onRegenerateAction, onRegenerate }: ResonanceReviewPanelProps) {
   const [isPending, startTransition] = useTransition();
+  const [isDirectRegenerating, setIsDirectRegenerating] = useState(false);
   const router = useRouter();
 
+  async function handleDirectRegenerate() {
+    if (!onRegenerate) return;
+    setIsDirectRegenerating(true);
+    try {
+      await onRegenerate();
+    } finally {
+      setIsDirectRegenerating(false);
+    }
+  }
+
+  const thoughtMeta = card.generation_meta.thought;
+  const isModelGeneratedThought = Boolean(
+    thoughtMeta &&
+      (thoughtMeta.provider === "ollama" || thoughtMeta.provider === "openai") &&
+      !thoughtMeta.fallback_used
+  );
   const dimensionEntries = dimensionOrder.map((key) => [key, card.five_dimension_judgment[key]] as const).filter(
     ([, dimension]) => dimension && "score" in dimension && "judgment_zh" in dimension
   );
-  const knowledgeValue = card.knowledge_deposit_value;
+  const visibleDimensionEntries = isModelGeneratedThought ? dimensionEntries : [];
+  const visibleResonanceReason = isModelGeneratedThought ? card.resonance_reason_zh.trim() : "";
+  const visibleNextActions = isModelGeneratedThought ? card.next_actions : [];
+  const knowledgeValue = isModelGeneratedThought ? card.knowledge_deposit_value : {};
   const hasKnowledgeValue = "value_level" in knowledgeValue && knowledgeValue.value_level !== "none";
   const evidenceRisks = [
     card.confidence_score < 0.5 ? "Source check needed: 置信度低，先核对原文再保存。" : "",
@@ -39,20 +61,45 @@ export function ResonanceReviewPanel({ card, onRegenerateAction }: ResonanceRevi
   ].filter(Boolean);
   const recommendation =
     evidenceRisks.length > 0
-      ? "先核对来源"
-      : card.resonance_reason_zh || dimensionEntries.length > 0 || hasKnowledgeValue
-        ? "可保存候选"
-        : "暂时略过";
+      ? "AI 建议：先核对来源"
+      : visibleResonanceReason || visibleDimensionEntries.length > 0 || hasKnowledgeValue
+        ? "AI 建议：可保存候选"
+        : "AI 建议：大模型判断未生成";
+
+  const badgeClass = recommendation.includes("核对")
+    ? "badge-warning"
+    : recommendation.includes("保存")
+      ? "badge-success"
+      : "badge-neutral";
 
   return (
     <section className="resonance-review-panel" aria-label="Resonance review">
       <div className="resonance-review-heading">
         <div>
-          <p className="kicker">共鸣筛选</p>
+          <p className="kicker">AI 深度分析</p>
           <h3>这条信号为什么可能对我有用？</h3>
         </div>
         <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-          {onRegenerateAction ? (
+          {onRegenerate ? (
+            <button
+              type="button"
+              disabled={isDirectRegenerating}
+              onClick={handleDirectRegenerate}
+              className="regenerate-btn"
+              title="重新调用 AI 提取并推导共鸣原因与五维判断"
+              style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+            >
+              <Icon
+                name="refresh"
+                size={14}
+                style={{
+                  flex: "none",
+                  animation: isDirectRegenerating ? "spin 1s linear infinite" : "none"
+                }}
+              />
+              <span>{isDirectRegenerating ? "生成中..." : "重新生成 AI 判断"}</span>
+            </button>
+          ) : onRegenerateAction ? (
             <form
               action={(formData) => {
                 startTransition(async () => {
@@ -67,25 +114,34 @@ export function ResonanceReviewPanel({ card, onRegenerateAction }: ResonanceRevi
                 disabled={isPending}
                 className="regenerate-btn"
                 title="重新调用 AI 提取并推导共鸣原因与五维判断"
+                style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
               >
-                {isPending ? "✨ 生成中..." : "🤖 重新生成 AI 判断"}
+                <Icon
+                  name="refresh"
+                  size={14}
+                  style={{
+                    flex: "none",
+                    animation: isPending ? "spin 1s linear infinite" : "none"
+                  }}
+                />
+                <span>{isPending ? "生成中..." : "重新生成 AI 判断"}</span>
               </button>
             </form>
           ) : null}
-          <strong>{recommendation}</strong>
+          <span className={`ai-recommendation-badge ${badgeClass}`}>{recommendation}</span>
         </div>
       </div>
 
       <div className="resonance-summary-strip">
         <section>
           <h4>共鸣原因</h4>
-          <p>{card.resonance_reason_zh || "No resonance generated yet. 先看证据和来源，再决定是否值得进入 AI-ROS。"}</p>
+          <p>{visibleResonanceReason || "大模型判断尚未生成。先看证据和来源，再决定是否值得保存。"}</p>
         </section>
         <section>
           <h4>五维判断</h4>
-          {dimensionEntries.length > 0 ? (
+          {visibleDimensionEntries.length > 0 ? (
             <ul className="dimension-review-list">
-              {dimensionEntries.map(([key, dimension]) => (
+              {visibleDimensionEntries.map(([key, dimension]) => (
                 <li className="dimension-review-item" key={key}>
                   <div className="dimension-review-heading">
                     <span>{dimensionLabels[key] ?? key}</span>
@@ -97,12 +153,12 @@ export function ResonanceReviewPanel({ card, onRegenerateAction }: ResonanceRevi
               ))}
             </ul>
           ) : (
-            <p>No resonance generated yet. 五维判断尚未生成。</p>
+            <p>大模型判断尚未生成。这里不会展示本地模板分数。</p>
           )}
         </section>
         <section>
           <h4>下一步行动</h4>
-          <p>{card.next_actions[0]?.action_zh ?? "先打开原文核对来源，再决定保存或略过。"}</p>
+          <p>{visibleNextActions[0]?.action_zh ?? "先打开原文核对来源，再决定保存或略过。"}</p>
         </section>
         <section>
           <h4>知识沉淀</h4>

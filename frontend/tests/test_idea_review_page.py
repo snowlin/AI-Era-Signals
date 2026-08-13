@@ -13,6 +13,8 @@ def test_ideas_page_exposes_idea_review_form_and_result_sections():
     source = IDEAS_PAGE.read_text()
     assert '"use client"' in source
     assert "reviewIdea" in source
+    assert 'localStorage.getItem("ai_signals_token")' in source
+    assert "请先登录后再使用 Idea 对比" in source
     assert "textarea" in source
     assert "Review idea" in source
     assert "Preliminary judgment" in source
@@ -26,8 +28,9 @@ def test_ideas_page_exposes_idea_review_form_and_result_sections():
 
 def test_api_client_posts_to_idea_review_endpoint():
     source = API.read_text()
-    assert "reviewIdea" in source
-    assert '"/api/ideas/review"' in source
+    assert "reviewIdea(token: string, payload: IdeaReviewRequest)" in source
+    assert "/api/ideas/review?token=" in source
+    assert "encodeURIComponent(token)" in source
     assert "postJson" not in source
     assert "IdeaReviewResponse" in source
 
@@ -36,8 +39,10 @@ def test_next_route_proxies_idea_review_to_fastapi():
     source = IDEA_REVIEW_ROUTE.read_text()
     assert "export async function POST" in source
     assert "request.json()" in source
+    assert "new URL(request.url)" in source
+    assert "searchParams.get(\"token\")" in source
     assert "BACKEND_API_BASE_URL" in source
-    assert "/ideas/review" in source
+    assert "/ideas/review?token=" in source
     assert 'cache: "no-store"' in source
     assert "Response.json" in source
 

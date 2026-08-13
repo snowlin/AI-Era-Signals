@@ -2,25 +2,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEW_PAGE = ROOT / "src" / "app" / "review" / "page.tsx"
+REVIEW_QUEUE_CLIENT = ROOT / "src" / "components" / "ReviewQueueClient.tsx"
 REVIEW_INDUSTRY_FILTER = ROOT / "src" / "components" / "ReviewIndustryFilter.tsx"
 INDUSTRY = ROOT / "src" / "lib" / "industry.ts"
 CSS = ROOT / "src" / "app" / "globals.css"
 
 
 def test_review_page_has_industry_filter_from_url_params():
-    source = REVIEW_PAGE.read_text()
-    assert 'import { inferIndustryCategory, industryOptions, parseIndustryCategory } from "@/lib/industry";' in source
-    assert 'import { signalKindOptions, parseSignalKind } from "@/lib/signal-kind";' in source
-    assert "type ReviewPageProps" in source
-    assert "searchParams?: Promise<Record<string, string | string[] | undefined>>" in source
-    assert 'const activeIndustry = parseIndustryCategory(firstParam(params.industry));' in source
-    assert 'const activeSignalKind = parseSignalKind(firstParam(params.signal_kind));' in source
-    assert "platformFilteredCards.filter((card) => inferIndustryCategory(card).value === activeIndustry)" in source
-    assert "card.signal_kind === activeSignalKind" in source
-    assert 'import { ReviewIndustryFilter } from "@/components/ReviewIndustryFilter";' in source
-    assert "<ReviewIndustryFilter" in source
-    assert "行业分类" in source
-    assert "信号类型" in source
+    page_source = REVIEW_PAGE.read_text()
+    client_source = REVIEW_QUEUE_CLIENT.read_text()
+    assert "<ReviewQueueClient />" in page_source
+    assert 'import { inferIndustryCategory, industryOptions } from "@/lib/industry";' in client_source
+    assert 'import { signalKindOptions } from "@/lib/signal-kind";' in client_source
+    assert "inferIndustryCategory(card).value === industry" in client_source
+    assert "card.signal_kind === signalKind" in client_source
+    assert "sourceDomainFromUrl(card.source_url) === platform" in client_source
+    assert "行业分类" in client_source
+    assert "信号类型" in client_source
 
 
 def test_review_industry_filter_auto_submits_without_apply_button():

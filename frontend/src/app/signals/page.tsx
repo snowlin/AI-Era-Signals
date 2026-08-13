@@ -1,46 +1,74 @@
 import { DataSourceStatus } from "@/components/DataSourceStatus";
-import { PersonTabs } from "@/components/PersonTabs";
 import { ViewpointCard } from "@/components/ViewpointCard";
 import { getPeopleWithMeta, getViewpoints, getViewpointsWithMeta, mergeDataSourceMeta } from "@/lib/api";
 import type { ViewpointFilters } from "@/lib/api";
+import { inferIndustryCategory, industryOptions, parseIndustryCategory } from "@/lib/industry";
 import { parseSignalKind, signalKindOptions } from "@/lib/signal-kind";
+import { sourceDomainFromUrl } from "@/lib/source-domain";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 type SignalsPageProps = {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
-
-const quoteTypeOptions = ["direct_quote", "paraphrase", "media_summary", "uncertain"] as const;
 
 function firstParam(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
 
 function parseFilters(params: Record<string, string | string[] | undefined>): ViewpointFilters {
-  const quoteType = firstParam(params.quote_type);
   const signalKind = firstParam(params.signal_kind);
   return {
     q: firstParam(params.q),
     person_id: firstParam(params.person_id),
-    quote_type: quoteTypeOptions.some((option) => option === quoteType)
-      ? (quoteType as ViewpointFilters["quote_type"])
-      : "",
+    industry: parseIndustryCategory(firstParam(params.industry)),
+    source_domain: firstParam(params.source_domain),
     signal_kind: parseSignalKind(signalKind)
   };
 }
 
-function countSignalsByPerson(cards: Awaited<ReturnType<typeof getViewpoints>>): Map<number, number> {
-  const counts = new Map<number, number>();
-  for (const card of cards) {
-    counts.set(card.person_id, (counts.get(card.person_id) ?? 0) + 1);
+function filterLabel(value: string | undefined, fallback: string): string {
+  return value?.trim() || fallback;
+}
+
+function selectedPersonName(people: Awaited<ReturnType<typeof getPeopleWithMeta>>["data"], personId: string | undefined): string {
+  const id = personId ? Number(personId) : 0;
+  return people.find((person) => person.id === id)?.name ?? "全部人物";
+}
+
+function selectedOptionLabel<T extends { value: string; label: string }>(options: T[], value: string | undefined): string {
+  return options.find((option) => option.value === value)?.label ?? options[0]?.label ?? "全部";
+}
+
+function selectedSignalKindLabel(value: ViewpointFilters["signal_kind"]): string {
+  return selectedOptionLabel(signalKindOptions, value ?? "");
+}
+
+function selectedIndustryLabel(value: string | undefined): string {
+  return selectedOptionLabel(industryOptions, value ?? "");
+}
+
+function buildActiveFilterSummary(
+  people: Awaited<ReturnType<typeof getPeopleWithMeta>>["data"],
+  filters: ViewpointFilters
+): string {
+  const entries = [
+    `人物: ${selectedPersonName(people, filters.person_id)}`,
+    `行业: ${selectedIndustryLabel(filters.industry)}`,
+    `信号: ${selectedSignalKindLabel(filters.signal_kind)}`,
+    `来源: ${filterLabel(filters.source_domain, "全部来源")}`
+  ];
+  if (filters.q) {
+    entries.push(`关键词: ${filters.q}`);
   }
-  return counts;
+  return entries.join(" · ");
 }
 
 export default async function SignalsPage({ searchParams }: SignalsPageProps) {
   const filters = parseFilters((await searchParams) ?? {});
   const listFilters = {
     q: filters.q,
-    quote_type: filters.quote_type,
     signal_kind: filters.signal_kind
   };
   const [peopleResult, allMatchingViewpointsResult] = await Promise.all([
@@ -50,23 +78,27 @@ export default async function SignalsPage({ searchParams }: SignalsPageProps) {
   const people = peopleResult.data;
   const allMatchingViewpoints = allMatchingViewpointsResult.data;
   const dataSource = mergeDataSourceMeta(peopleResult, allMatchingViewpointsResult);
-  const signalCounts = countSignalsByPerson(allMatchingViewpoints);
-  const requestedPersonId = filters.person_id ? Number(filters.person_id) : undefined;
-  const activePersonId =
-    requestedPersonId && people.some((person) => person.id === requestedPersonId)
-      ? requestedPersonId
-      : allMatchingViewpoints[0]?.person_id ?? people[0]?.id ?? 0;
-  const viewpoints = allMatchingViewpoints.filter((card) => card.person_id === activePersonId);
+  const sourceScopedViewpoints = allMatchingViewpoints.filter((card) => {
+    const matchesPerson = filters.person_id ? card.person_id === Number(filters.person_id) : true;
+    const matchesIndustry = filters.industry ? inferIndustryCategory(card).value === filters.industry : true;
+    const matchesSource = filters.source_domain ? sourceDomainFromUrl(card.source_url) === filters.source_domain : true;
+    return matchesPerson && matchesIndustry && matchesSource;
+  });
+  const sourceDomains = Array.from(new Set(allMatchingViewpoints.map((card) => sourceDomainFromUrl(card.source_url))))
+    .filter(Boolean)
+    .sort();
+  const viewpoints = sourceScopedViewpoints;
+  const activeFilterSummary = buildActiveFilterSummary(people, filters);
 
   return (
     <>
       <section className="page-heading">
         <div>
           <p className="kicker">Signals</p>
-          <h1>已审核的 AI 时代信号。</h1>
+          <h1>公开精选 AI 时代信号。</h1>
         </div>
         <p>
-          快速阅读已通过审核的信号。需要更多上下文时再展开详情，避免把判断、证据和沉淀混在一起。
+          未登录也可以快速阅读来源可查的公开信号。登录后可保存到个人知识库，继续生成你的每日简报和长期决策资产。
         </p>
       </section>
       <DataSourceStatus
@@ -74,24 +106,31 @@ export default async function SignalsPage({ searchParams }: SignalsPageProps) {
         backendStatus={dataSource.backendStatus}
         sourceMode={dataSource.sourceMode}
       />
-      <form className="filter-bar" action="/signals">
+      <form className="filter-bar signals-filter-bar" action="/signals">
+        <div className="filter-primary-row">
+          <label>
+            <span>人物</span>
+            <select name="person_id" defaultValue={filters.person_id}>
+              <option value="">全部人物</option>
+              {people.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}
+                </option>
+              ))}
+            </select>
+          </label>
         <label>
-          <span>Search</span>
-          <input name="q" type="search" defaultValue={filters.q} placeholder="career, learning, source..." />
-        </label>
-        <label>
-          <span>Quote type</span>
-          <select name="quote_type" defaultValue={filters.quote_type}>
-            <option value="">All quote types</option>
-            {quoteTypeOptions.map((option) => (
-              <option key={option} value={option}>
-                {option}
+          <span>行业分类</span>
+          <select name="industry" defaultValue={filters.industry}>
+            {industryOptions.map((option) => (
+              <option key={option.value || "all"} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>
         </label>
         <label>
-          <span>Signal type</span>
+          <span>信号类型</span>
           <select name="signal_kind" defaultValue={filters.signal_kind}>
             {signalKindOptions.map((option) => (
               <option key={option.value || "all"} value={option.value}>
@@ -100,14 +139,35 @@ export default async function SignalsPage({ searchParams }: SignalsPageProps) {
             ))}
           </select>
         </label>
-        <button type="submit">Apply</button>
+        <label>
+          <span>来源分类</span>
+          <select name="source_domain" defaultValue={filters.source_domain}>
+            <option value="">全部来源</option>
+            {sourceDomains.map((domain) => (
+              <option key={domain} value={domain}>
+                {domain}
+              </option>
+            ))}
+          </select>
+        </label>
+        </div>
+        <div className="filter-search-row">
+          <label>
+            <span>关键词搜索（可选）</span>
+            <input name="q" type="search" defaultValue={filters.q} placeholder="搜索人物、公司、职业、学习、来源..." />
+          </label>
+          <button type="submit">应用筛选</button>
+        </div>
       </form>
-      <PersonTabs people={people} activePersonId={activePersonId} signalCounts={signalCounts} filters={filters} />
+      <section className="active-filter-strip" aria-label="当前筛选">
+        <span>当前筛选</span>
+        <strong>{activeFilterSummary}</strong>
+      </section>
       <section className="stack">
         {viewpoints.length > 0 ? (
           viewpoints.map((card) => <ViewpointCard key={card.id} card={card} variant="signalSummary" />)
         ) : (
-          <p className="empty-state">No approved viewpoint cards match these filters.</p>
+          <p className="empty-state">No public viewpoint cards match these filters.</p>
         )}
       </section>
     </>

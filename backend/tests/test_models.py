@@ -20,6 +20,7 @@ def test_models_create_expected_tables() -> None:
         "usage_events",
         "user_saved_cards",
         "review_actions",
+        "email_auth_tokens",
     }
 
     viewpoint_columns = {column["name"] for column in inspect(engine).get_columns("viewpoint_cards")}
@@ -39,3 +40,9 @@ def test_models_create_expected_tables() -> None:
         "generation_meta",
         "signal_kind",
     }.issubset(viewpoint_columns)
+
+    people_columns = {column["name"] for column in inspect(engine).get_columns("people")}
+    assert {"primary_track", "learning_tags", "region"}.issubset(people_columns)
+
+    saved_card_columns = {column["name"] for column in inspect(engine).get_columns("user_saved_cards")}
+    assert {"library_category", "personal_tags", "resonance_reason_zh"}.issubset(saved_card_columns)

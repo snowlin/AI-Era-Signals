@@ -24,7 +24,7 @@ export const initialReviewActionState: ReviewActionState = {
 };
 
 export function ReviewActions({ action, sourceUrl, reviewNote, viewpointId }: ReviewActionsProps) {
-  const [pendingStatus, setPendingStatus] = useState<ReviewStatus | "deleted" | null>(null);
+  const [pendingStatus, setPendingStatus] = useState<ReviewStatus | null>(null);
   const [state, formAction, isPending] = useActionState(action, initialReviewActionState);
   const appState = useAppStore();
   const dispatch = useAppDispatch();
@@ -55,7 +55,7 @@ export function ReviewActions({ action, sourceUrl, reviewNote, viewpointId }: Re
           defaultValue={reviewNote}
           disabled={isSubmitting}
           name="review_note"
-          placeholder="写下你为什么通过、为什么需要核对来源、或删除原因。"
+          placeholder="写下为什么需要继续核对来源，或补充你的个人判断。"
           rows={3}
         />
       </label>
@@ -66,16 +66,6 @@ export function ReviewActions({ action, sourceUrl, reviewNote, viewpointId }: Re
       ) : null}
       <div className="review-action-row">
         <button
-          className="approve-action-btn"
-          disabled={isSubmitting}
-          name="review_status"
-          onClick={() => setPendingStatus("approved")}
-          type="submit"
-          value="approved"
-        >
-          {isSubmitting && pendingStatus === "approved" ? "Approving..." : "Approve"}
-        </button>
-        <button
           className="source-check-action"
           disabled={isSubmitting}
           name="review_status"
@@ -84,16 +74,6 @@ export function ReviewActions({ action, sourceUrl, reviewNote, viewpointId }: Re
           value="pending"
         >
           {isSubmitting && pendingStatus === "pending" ? "Keeping..." : "Keep for check"}
-        </button>
-        <button
-          className="delete-action-btn"
-          disabled={isSubmitting}
-          name="review_status"
-          onClick={() => setPendingStatus("deleted")}
-          type="submit"
-          value="deleted"
-        >
-          {isSubmitting && pendingStatus === "deleted" ? "Deleting..." : "Delete"}
         </button>
         <a className="source-open-action" href={sourceUrl} target="_blank" rel="noreferrer">
           Open source

@@ -592,17 +592,132 @@ AI-ROS thought fields 已经拆成两层：
 
 - AI-ROS thought layer 已有独立生成层和 v2 决策卡片结构，但尚未接入 Pattern Library / Decision Library 的长期知识库写入。
 - Pattern Library / Decision Library 尚未成为独立模块。
-- 没有认证、权限、多用户和部署架构。
+- 已有普通用户认证、个人知识库和使用额度地基，但缺少管理员角色、管理员只读后台、admin API 和管理员操作审计。
+- 部署架构仍未完成。
 
-## 9. 下一步架构建议
+## 9. Source Discovery 与 Topic Workspace 架构方向
+
+AI Era Signals 不应长期只作为“AI 人物观点”单主题系统演进。底层架构应逐步抽象为：
+
+```text
+TopicWorkspace
+-> SourceDiscovery
+-> CandidateSource
+-> WatchSource
+-> RawItem
+-> Extraction
+-> ReviewInbox
+-> PersonalKnowledgeBase
+```
+
+### 9.1 可复用基础设施
+
+未来新增其它主题时，应复用这些基础能力：
+
+- 用户认证与用户归属。
+- 使用额度与 AI 调用记录。
+- Source Discovery 候选来源发现。
+- RawItem 原始内容保存。
+- 质量过滤和来源核对。
+- AI 抽取与重新分析。
+- 候选信号收件箱。
+- 个人知识库与每日简报。
+- 管理员后台与审核边界。
+
+### 9.2 主题配置边界
+
+每个 `TopicWorkspace` 应配置这些主题差异，而不是复制整套系统：
+
+- 展示名称和页面文案。
+- `seed_topics` 与发现查询。
+- 来源类型和来源评分规则。
+- 抽取 prompt 和输出 schema。
+- 判断维度。
+- 卡片模板。
+- 知识库分类。
+- 风险提示和 Never Fake 规则。
+
+### 9.3 命名和模块边界
+
+新增底层模块应使用通用命名：
+
+- `source_discovery`
+- `seed_topics`
+- `candidate_sources`
+- `watch_sources`
+- `topic_workspace`
+
+避免继续新增写死 AI 主题或单一平台的底层模块名，例如 `ai_keywords`、`threads_whitelist`。平台名可以出现在 adapter 层，例如 `threads_adapter`、`github_adapter`。
+
+## 10. 管理员后台架构需求
+
+管理员后台第一版定位为只读运营视图，服务于产品 owner 观察用户、活跃度、AI 成本和知识库沉淀情况。
+全站候选信号审核也属于管理员后台，不属于普通用户信息架构。
+
+### 10.1 权限边界
+
+后台必须以服务端权限校验为准：
+
+```text
+admin token
+-> _require_admin_user
+-> /admin/* API
+-> admin dashboard
+```
+
+主导航是否展示 `/admin` 只是体验，不是安全边界。普通用户手动访问 `/admin` 或调用 `/admin/*` API 时，后端必须返回无权限状态。
+
+### 10.2 后台聚合边界
+
+第一版后台聚合这些已有数据表：
+
+- `users`：用户邮箱、昵称、套餐、注册时间、是否绑定个人 Key。
+- `usage_events`：AI 调用次数、最近活跃、功能使用分布。
+- `user_saved_cards`：个人知识库保存数量。
+- `review_actions`：候选信号处理动作。
+- `viewpoint_cards`：待处理候选信号数量。
+
+后台页面不直接读取原始敏感字段，不展示 `password_hash`，不展示完整 `custom_api_key`。
+
+### 10.3 后台审核边界
+
+后台审核路径：
+
+```text
+/admin/review
+-> GET /admin/review-queue
+-> POST /viewpoints/{id}/review
+```
+
+个人候选信号收件箱和后台审核必须分开：
+
+- `/review`：普通用户个人筛选候选信号，只能保存到自己的知识库。
+- `/admin/review`：管理员处理全站候选信号，能通过、拒绝或继续核对。
+- `/viewpoints/{id}/review`：后端必须校验管理员身份，不能只依赖前端按钮隐藏。
+
+### 10.4 第一版不做的架构能力
+
+- 不做修改套餐。
+- 不做封禁用户。
+- 不做删除用户。
+- 不做导出用户数据。
+- 不做复杂留存漏斗。
+
+这些能力未来如果加入，必须先补 admin audit log、回滚策略和权限分级。
+
+## 11. 下一步架构建议
 
 优先级从高到低：
 
 1. 给 `/viewpoints` 增加分页和更多筛选前，先把查询逻辑从 route 层移到 service。
 2. 将 GitHub 深度抓取、论文抓取、视频抓取等继续放在 ingestion/source fetcher 层，不放进 `thought_card_service.py`。
-3. 给 Review 增加批量审核。
-4. 新增关键页面时默认接入 `DataSourceStatus`。
-5. 当数据稳定后，再考虑 PostgreSQL、迁移工具和后台任务调度。
+3. 后台审核稳定后，再考虑批量审核和审核审计详情页。
+4. 给 Review 增加批量审核。
+5. 新增关键页面时默认接入 `DataSourceStatus`。
+6. 当数据稳定后，再考虑 PostgreSQL、迁移工具和后台任务调度。
+
+
+
 
 
 

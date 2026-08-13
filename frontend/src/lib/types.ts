@@ -8,6 +8,9 @@ export type Person = {
   last_verified_at: string;
   tracking_keywords: string[];
   tier: string;
+  primary_track: string;
+  learning_tags: string[];
+  region: string;
 };
 
 export type GenerationStepMeta = {
@@ -164,4 +167,86 @@ export type IdeaReviewResponse = {
   next_actions_zh: string[];
   knowledge_deposit_value_zh: string;
   generation_meta: Record<string, unknown>;
+};
+
+export type User = {
+  id: number;
+  email: string;
+  display_name: string;
+  plan: string;
+  custom_api_key_set: boolean;
+  is_admin: boolean;
+  email_verified: boolean;
+  account_status: string;
+  created_at: string;
+  last_login_at: string | null;
+};
+
+export type TokenResponse = {
+  access_token: string;
+  token_type: string;
+  user: User;
+};
+
+export type UserQuotaStatus = {
+  plan_name: string;
+  monthly_ai_quota: number;
+  used_ai_quota: number;
+  remaining_ai_quota: number;
+  can_use_byok: boolean;
+  is_exceeded: boolean;
+};
+
+export type UserSavedCard = {
+  id: number;
+  user_id: number;
+  viewpoint_card_id: number;
+  user_note: string;
+  library_category: string;
+  personal_tags: string[];
+  resonance_reason_zh: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type UserSavedCardPayload = {
+  viewpoint_card_id: number;
+  user_note: string;
+  library_category: string;
+  personal_tags: string[];
+  resonance_reason_zh: string;
+};
+
+export type AdminOverview = {
+  total_users: number;
+  active_users_7d: number;
+  ai_calls_total: number;
+  saved_cards_total: number;
+  pending_review_cards: number;
+};
+
+export type AdminUserSummary = {
+  id: number;
+  email: string;
+  display_name: string;
+  plan: string;
+  is_admin: boolean;
+  email_verified: boolean;
+  account_status: string;
+  custom_api_key_set: boolean;
+  created_at: string;
+  last_login_at: string | null;
+  last_active_at: string | null;
+  usage_events_count: number;
+  saved_cards_count: number;
+  review_actions_count: number;
+};
+
+export type AuthActionResponse = {
+  message: string;
+  email: string | null;
+  dev_verification_url: string;
+  dev_verification_token: string;
+  dev_reset_url: string;
+  dev_reset_token: string;
 };

@@ -18,7 +18,7 @@ def test_viewpoint_card_filters_default_ai_ros_placeholder_text():
 
 def test_viewpoint_card_labels_unready_thought_layer_without_fake_details():
     source = VIEWPOINT_CARD.read_text()
-    assert "AI-ROS thought layer pending" in source
+    assert "大模型判断尚未生成" in source
     assert "真实洞察尚未生成" in source
 
 
@@ -36,3 +36,13 @@ def test_viewpoint_card_exposes_generation_source_metadata():
     assert "generation_meta" in source
     assert "生成来源" in source
     assert "fallback" in source
+
+
+def test_viewpoint_card_hides_local_fallback_decision_details():
+    source = VIEWPOINT_CARD.read_text()
+    assert "isModelGeneratedThought" in source
+    assert "visibleDimensionEntries" in source
+    assert "visibleResonanceReason" in source
+    assert 'thoughtMeta.provider === "ollama"' in source
+    assert 'thoughtMeta.provider === "openai"' in source
+    assert "thoughtMeta.fallback_used" in source
